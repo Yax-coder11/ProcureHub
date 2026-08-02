@@ -243,6 +243,7 @@ class Invoice(models.Model):
         ("pending", "Pending"),
         ("pending_payment", "Pending Payment"),
         ("verified", "Verified"),
+        ("partially_paid", "Partially Paid"),
         ("paid", "Paid"),
         ("overdue", "Overdue"),
         ("cancelled", "Cancelled"),
@@ -282,3 +283,78 @@ class Invoice(models.Model):
                 seq = Invoice.objects.count() + 1
             self.invoice_number = f"INV-2026-{seq:04d}"
         super().save(*args, **kwargs)
+
+
+class Payment(models.Model):
+    """
+    Payment recorded against a Verified Invoice.
+    """
+
+    METHOD_CHOICES = [
+        ("bank_transfer", "Bank Transfer"),
+        ("cheque", "Cheque"),
+        ("upi", "UPI"),
+        ("credit_card", "Credit Card"),
+        ("cash", "Cash"),
+        ("other", "Other"),
+    ]
+
+    STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("completed", "Completed"),
+        ("failed", "Failed"),
+        ("cancelled", "Cancelled"),
+    ]
+
+    invoice = models.ForeignKey(
+        Invoice,
+        on_delete=models.CASCADE,
+        related_name="payments",
+    )
+    payment_number = models.CharField(max_length=64, unique=True, blank=True)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    payment_date = models.DateField()
+    payment_method = models.CharField(max_length=30, choices=METHOD_CHOICES, default="bank_transfer")
+    transaction_id = models.CharField(max_length=128, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="completed")
+    remarks = models.TextField(blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="recorded_payments")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Payment"
+        verbose_name_plural = "Payments"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Payment #{self.payment_number} - ₹{self.amount} ({self.status})"
+
+    def save(self, *args, **kwargs):
+        if not self.payment_number:
+            last = Payment.objects.filter(payment_number__startswith="PAY-2026-").order_by("-id").first()
+            if last and last.payment_number and "-" in last.payment_number:
+                try:
+                    seq = int(last.payment_number.split("-")[-1]) + 1
+                except ValueError:
+                    seq = Payment.objects.count() + 1
+            else:
+                seq = Payment.objects.count() + 1
+            self.payment_number = f"PAY-2026-{seq:04d}"
+
+        super().save(*args, **kwargs)
+
+        # Automatically update linked invoice status based on total valid payments
+        if self.invoice:
+            valid_payments = self.invoice.payments.exclude(status="cancelled")
+            total_paid = sum(p.amount for p in valid_payments)
+            if total_paid >= self.invoice.amount:
+                new_status = "paid"
+            elif total_paid > 0:
+                new_status = "partially_paid"
+            else:
+                new_status = "verified"
+
+            if self.invoice.status != new_status:
+                self.invoice.status = new_status
+                self.invoice.save(update_fields=["status", "updated_at"])

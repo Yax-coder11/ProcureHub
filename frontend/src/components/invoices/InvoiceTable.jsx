@@ -79,6 +79,7 @@ export function InvoiceTable({
         return 'success';
       case 'verified':
         return 'info';
+      case 'partially_paid':
       case 'pending':
       case 'pending_payment':
         return 'warning';

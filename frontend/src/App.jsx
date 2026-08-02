@@ -17,6 +17,7 @@ import AdminQuotationsPage from './pages/admin/QuotationsPage'
 import AdminApprovalsPage  from './pages/admin/ApprovalsPage'
 import AdminPOsPage        from './pages/admin/PurchaseOrdersPage'
 import AdminInvoicesPage   from './pages/admin/InvoicesPage'
+import AdminPaymentsPage   from './pages/admin/PaymentsPage'
 import AdminReportsPage    from './pages/admin/ReportsPage'
 import ActivityLogsPage    from './pages/admin/ActivityLogsPage'
 
@@ -27,6 +28,7 @@ import ProcVendorsPage    from './pages/procurement/VendorsPage'
 import ProcQuotationsPage from './pages/procurement/QuotationsPage'
 import ProcPOsPage        from './pages/procurement/PurchaseOrdersPage'
 import ProcInvoicesPage   from './pages/procurement/InvoicesPage'
+import ProcPaymentsPage   from './pages/procurement/PaymentsPage'
 import ProcActivityPage   from './pages/procurement/ActivityPage'
 
 // ── Manager pages ─────────────────────────────────────────────────────────
@@ -41,6 +43,7 @@ import VendorRfqsPage       from './pages/vendor/RfqsPage'
 import VendorQuotationsPage from './pages/vendor/QuotationsPage'
 import VendorPOsPage        from './pages/vendor/PurchaseOrdersPage'
 import VendorInvoicesPage   from './pages/vendor/InvoicesPage'
+import VendorPaymentsPage   from './pages/vendor/PaymentsPage'
 import VendorProfilePage    from './pages/vendor/ProfilePage.tsx'
 
 // ── Route guard (auth + role) — single component for both concerns ────────
@@ -72,6 +75,7 @@ function App() {
             <Route path="/admin/approvals"       element={<AdminApprovalsPage />} />
             <Route path="/admin/purchase-orders" element={<AdminPOsPage />} />
             <Route path="/admin/invoices"        element={<AdminInvoicesPage />} />
+            <Route path="/admin/payments"        element={<AdminPaymentsPage />} />
             <Route path="/admin/reports"         element={<AdminReportsPage />} />
             <Route path="/admin/activity-logs"   element={<ActivityLogsPage />} />
             <Route path="/admin/settings"        element={<SettingsPage />} />
@@ -85,6 +89,7 @@ function App() {
             <Route path="/procurement/quotations"      element={<ProcQuotationsPage />} />
             <Route path="/procurement/purchase-orders" element={<ProcPOsPage />} />
             <Route path="/procurement/invoices"        element={<ProcInvoicesPage />} />
+            <Route path="/procurement/payments"        element={<ProcPaymentsPage />} />
             <Route path="/procurement/orders"          element={<OrdersPage />} />
             <Route path="/procurement/reports"         element={<AdminReportsPage />} />
             <Route path="/procurement/activity"        element={<ProcActivityPage />} />
@@ -105,6 +110,7 @@ function App() {
             <Route path="/vendor/quotations"      element={<VendorQuotationsPage />} />
             <Route path="/vendor/purchase-orders" element={<VendorPOsPage />} />
             <Route path="/vendor/invoices"        element={<VendorInvoicesPage />} />
+            <Route path="/vendor/payments"        element={<VendorPaymentsPage />} />
             <Route path="/vendor/profile"         element={<VendorProfilePage />} />
             <Route path="/vendor/catalog"         element={<CatalogPage />} />
             <Route path="/vendor/orders"          element={<VendorOrdersPage />} />

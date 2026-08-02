@@ -18,6 +18,9 @@ from .views import (
     VerifyInvoiceView,
     PayInvoiceView,
     InvoiceStatsView,
+    PaymentListCreateView,
+    PaymentDetailView,
+    PaymentStatsView,
 )
 
 urlpatterns = [
@@ -51,4 +54,9 @@ urlpatterns = [
     path("invoices/<int:pk>/", InvoiceDetailView.as_view(), name="invoice-detail"),
     path("invoices/<int:pk>/verify/", VerifyInvoiceView.as_view(), name="invoice-verify"),
     path("invoices/<int:pk>/pay/", PayInvoiceView.as_view(), name="invoice-pay"),
+
+    # ── Payment module ────────────────────────────────────────────────────
+    path("payments/stats/", PaymentStatsView.as_view(), name="payment-stats"),
+    path("payments/", PaymentListCreateView.as_view(), name="payment-list"),
+    path("payments/<int:pk>/", PaymentDetailView.as_view(), name="payment-detail"),
 ]

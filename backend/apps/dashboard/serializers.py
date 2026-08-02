@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Invoice, PurchaseOrder, Quotation, RFQ, Vendor
+from .models import Invoice, Payment, PurchaseOrder, Quotation, RFQ, Vendor
 
 
 class VendorSerializer(serializers.ModelSerializer):
@@ -181,3 +181,70 @@ class InvoiceSerializer(serializers.ModelSerializer):
             if Invoice.objects.filter(purchase_order=value).exists():
                 raise serializers.ValidationError("An invoice has already been generated for this Purchase Order. Duplicate invoices are not allowed.")
         return value
+
+
+class PaymentSerializer(serializers.ModelSerializer):
+    invoice_number = serializers.CharField(source="invoice.invoice_number", read_only=True)
+    vendor_name = serializers.CharField(source="invoice.vendor.company_name", read_only=True)
+    po_number = serializers.CharField(source="invoice.purchase_order.po_number", read_only=True)
+    invoice_total = serializers.DecimalField(source="invoice.amount", max_digits=14, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = Payment
+        fields = (
+            "id",
+            "payment_number",
+            "invoice",
+            "invoice_number",
+            "invoice_total",
+            "vendor_name",
+            "po_number",
+            "amount",
+            "payment_date",
+            "payment_method",
+            "transaction_id",
+            "status",
+            "remarks",
+            "created_by",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "payment_number",
+            "invoice_number",
+            "invoice_total",
+            "vendor_name",
+            "po_number",
+            "created_by",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_invoice(self, value):
+        if not value:
+            raise serializers.ValidationError("Invoice reference is required.")
+        if value.status not in ["verified", "partially_paid", "pending_payment"]:
+            raise serializers.ValidationError(
+                f"Payments can only be recorded for Verified invoices. Current invoice status is '{value.status}'."
+            )
+        return value
+
+    def validate(self, attrs):
+        invoice = attrs.get("invoice") or (self.instance.invoice if self.instance else None)
+        amount = attrs.get("amount") or (self.instance.amount if self.instance else 0)
+
+        if invoice and amount:
+            existing_payments_qs = Payment.objects.filter(invoice=invoice).exclude(status="cancelled")
+            if self.instance:
+                existing_payments_qs = existing_payments_qs.exclude(id=self.instance.id)
+
+            existing_paid = sum(p.amount for p in existing_payments_qs)
+            remaining_due = invoice.amount - existing_paid
+
+            if amount > remaining_due:
+                raise serializers.ValidationError({
+                    "amount": f"Payment amount (₹{amount:,.2f}) exceeds remaining balance due (₹{remaining_due:,.2f}) for Invoice #{invoice.invoice_number}."
+                })
+
+        return attrs

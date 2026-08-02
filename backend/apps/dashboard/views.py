@@ -3,9 +3,10 @@ from rest_framework import permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Invoice, PurchaseOrder, Quotation, RFQ, Vendor
+from .models import Invoice, Payment, PurchaseOrder, Quotation, RFQ, Vendor
 from .serializers import (
     InvoiceSerializer,
+    PaymentSerializer,
     PurchaseOrderSerializer,
     QuotationSerializer,
     RFQSerializer,
@@ -30,6 +31,7 @@ SIDEBAR_CONFIG = {
         {"label": "Approvals",      "icon": "bi-check-circle",     "path": "/admin/approvals"},
         {"label": "Purchase Orders","icon": "bi-bag-check",        "path": "/admin/purchase-orders"},
         {"label": "Invoices",       "icon": "bi-receipt",          "path": "/admin/invoices"},
+        {"label": "Payments",       "icon": "bi-credit-card",      "path": "/admin/payments"},
         {"label": "Reports",        "icon": "bi-bar-chart-line",   "path": "/admin/reports"},
         {"label": "Activity Logs",  "icon": "bi-journal-text",     "path": "/admin/activity-logs"},
         {"label": "Settings",       "icon": "bi-gear",             "path": "/admin/settings"},
@@ -41,6 +43,7 @@ SIDEBAR_CONFIG = {
         {"label": "Quotations",     "icon": "bi-clipboard-data",   "path": "/procurement/quotations"},
         {"label": "Purchase Orders","icon": "bi-bag-check",        "path": "/procurement/purchase-orders"},
         {"label": "Invoices",       "icon": "bi-receipt",          "path": "/procurement/invoices"},
+        {"label": "Payments",       "icon": "bi-credit-card",      "path": "/procurement/payments"},
         {"label": "Reports",        "icon": "bi-bar-chart-line",   "path": "/procurement/reports"},
         {"label": "Activity",       "icon": "bi-journal-text",     "path": "/procurement/activity"},
     ],
@@ -1248,4 +1251,104 @@ class InvoiceStatsView(generics.GenericAPIView):
             "verifiedCount": verified_count,
             "paidCount": paid_count,
             "totalAmount": float(total_amount),
+        })
+
+
+# ── Payment Module Endpoints ──────────────────────────────────────────────
+
+class PaymentListCreateView(generics.ListCreateAPIView):
+    serializer_class = PaymentSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    pagination_class = QuotationPagination
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.role == "vendor":
+            try:
+                vendor = user.vendor_profile
+            except Vendor.DoesNotExist:
+                return Payment.objects.none()
+            queryset = Payment.objects.filter(invoice__vendor=vendor).select_related("invoice", "invoice__vendor", "invoice__purchase_order")
+        else:
+            queryset = Payment.objects.all().select_related("invoice", "invoice__vendor", "invoice__purchase_order")
+
+        status = self.request.query_params.get("status")
+        if status and status != "all":
+            queryset = queryset.filter(status=status)
+
+        payment_method = self.request.query_params.get("payment_method")
+        if payment_method and payment_method != "all":
+            queryset = queryset.filter(payment_method=payment_method)
+
+        search = self.request.query_params.get("search")
+        if search:
+            queryset = queryset.filter(
+                db_models.Q(payment_number__icontains=search) |
+                db_models.Q(invoice__invoice_number__icontains=search) |
+                db_models.Q(invoice__vendor__company_name__icontains=search) |
+                db_models.Q(transaction_id__icontains=search) |
+                db_models.Q(remarks__icontains=search)
+            )
+
+        return queryset.order_by("-created_at")
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        if user.role not in ["procurement_officer", "admin", "manager"]:
+            raise PermissionDenied("Only Procurement Officers or Admins can record payments.")
+        serializer.save(created_by=user, status="completed")
+
+
+class PaymentDetailView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = PaymentSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.role == "vendor":
+            try:
+                vendor = user.vendor_profile
+            except Vendor.DoesNotExist:
+                return Payment.objects.none()
+            return Payment.objects.filter(invoice__vendor=vendor).select_related("invoice", "invoice__vendor")
+        else:
+            return Payment.objects.all().select_related("invoice", "invoice__vendor")
+
+
+class PaymentStatsView(generics.GenericAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, *args, **kwargs):
+        user = request.user
+        if user.role == "vendor":
+            try:
+                vendor = user.vendor_profile
+            except Vendor.DoesNotExist:
+                return Response({
+                    "totalPayments": 0,
+                    "totalAmountPaid": 0,
+                    "completedCount": 0,
+                    "partiallyPaidInvoicesCount": 0,
+                    "paidInvoicesCount": 0,
+                })
+            payment_qs = Payment.objects.filter(invoice__vendor=vendor)
+            invoice_qs = Invoice.objects.filter(vendor=vendor)
+        else:
+            payment_qs = Payment.objects.all()
+            invoice_qs = Invoice.objects.all()
+
+        total_payments = payment_qs.count()
+        completed_payments = payment_qs.filter(status="completed")
+        completed_count = completed_payments.count()
+        total_amount_paid = sum(p.amount for p in completed_payments)
+
+        partially_paid_invoices_count = invoice_qs.filter(status="partially_paid").count()
+        paid_invoices_count = invoice_qs.filter(status="paid").count()
+
+        return Response({
+            "totalPayments": total_payments,
+            "totalAmountPaid": float(total_amount_paid),
+            "completedCount": completed_count,
+            "partiallyPaidInvoicesCount": partially_paid_invoices_count,
+            "paidInvoicesCount": paid_invoices_count,
         })
