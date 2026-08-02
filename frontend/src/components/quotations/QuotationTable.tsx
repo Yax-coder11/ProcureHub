@@ -168,7 +168,7 @@ export function QuotationTable({
               >
                 <Eye className="h-4 w-4 text-slate-500" />
               </Button>
-              {row.status === 'draft' && (
+              {(row.status === 'draft' || row.status === 'submitted') && (
                 <Button
                   variant="ghost"
                   size="sm"

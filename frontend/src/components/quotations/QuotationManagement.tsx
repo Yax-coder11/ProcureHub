@@ -1,7 +1,9 @@
 import * as React from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Download, Search } from 'lucide-react';
 import { quotationService } from '../../services/quotationService';
+import { rfqService } from '../../services/rfqService';
 import { Quotation, QuotationStatus } from '../../types/quotation';
 import { useToast } from '../ui/toast';
 
@@ -19,18 +21,24 @@ import { Dialog } from '../ui/dialog';
 export default function QuotationManagement() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rfqIdFromParam = searchParams.get('rfq_id');
 
   // --- States ---
   const [searchTerm, setSearchTerm] = React.useState('');
   const [debouncedSearch, setDebouncedSearch] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState('all');
-  const [rfqFilter, setRfqFilter] = React.useState('all');
-  const [customerFilter, setCustomerFilter] = React.useState('all');
 
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(5);
   const [sortBy, setSortBy] = React.useState('id');
   const [sortOrder, setSortOrder] = React.useState<'asc' | 'desc'>('desc');
+
+  // Fetch eligible RFQs assigned to this vendor
+  const { data: rfqsData } = useQuery({
+    queryKey: ['eligibleRfqsForSelect'],
+    queryFn: () => rfqService.getAssignedRfqs({ status: 'assigned', page_size: 100 }),
+  });
 
   // Modals & Drawers
   const [isAddOpen, setIsAddOpen] = React.useState(false);
@@ -55,7 +63,22 @@ export default function QuotationManagement() {
   // Reset page on filter changes
   React.useEffect(() => {
     setPage(1);
-  }, [statusFilter, rfqFilter, customerFilter, pageSize]);
+  }, [statusFilter, pageSize]);
+
+  React.useEffect(() => {
+    if (rfqIdFromParam) {
+      setInitialRfqId(rfqIdFromParam);
+      setSearchParams({}, { replace: true });
+      setIsAddOpen(true);
+    }
+  }, [rfqIdFromParam, setSearchParams]);
+
+  const [initialRfqId, setInitialRfqId] = React.useState<string>('');
+
+  const handleCancelAdd = () => {
+    setIsAddOpen(false);
+    setInitialRfqId('');
+  };
 
   // --- TanStack Query Fetching ---
 
@@ -71,8 +94,6 @@ export default function QuotationManagement() {
       'quotations',
       debouncedSearch,
       statusFilter,
-      rfqFilter,
-      customerFilter,
       page,
       pageSize,
       sortBy,
@@ -82,8 +103,6 @@ export default function QuotationManagement() {
       quotationService.getQuotations({
         search: debouncedSearch,
         status: statusFilter,
-        rfq: rfqFilter,
-        customer: customerFilter,
         page,
         pageSize,
         sortBy,
@@ -99,6 +118,8 @@ export default function QuotationManagement() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quotations'] });
       queryClient.invalidateQueries({ queryKey: ['quotationStats'] });
+      // Invalidate dashboard queries as well to refresh metrics automatically
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       toast({
         title: 'Proposal Saved',
         description: 'Quotation proposal has been generated successfully.',
@@ -107,9 +128,10 @@ export default function QuotationManagement() {
       setIsAddOpen(false);
     },
     onError: (err: any) => {
+      const errMsg = err?.response?.data?.rfq?.[0] || err?.response?.data?.detail || err.message || 'Check form fields and try again.';
       toast({
         title: 'Error Saving Quotation',
-        description: err.message || 'Check form fields and try again.',
+        description: errMsg,
         variant: 'destructive',
       });
     },
@@ -122,6 +144,7 @@ export default function QuotationManagement() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quotations'] });
       queryClient.invalidateQueries({ queryKey: ['quotationStats'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       toast({
         title: 'Proposal Updated',
         description: 'Quotation details have been updated successfully.',
@@ -131,9 +154,10 @@ export default function QuotationManagement() {
       setSelectedQuotationForEdit(null);
     },
     onError: (err: any) => {
+      const errMsg = err?.response?.data?.detail || err?.response?.data?.rfq?.[0] || err.message || 'Failed to update quotation.';
       toast({
         title: 'Error Updating Quotation',
-        description: err.message || 'Failed to update quotation.',
+        description: errMsg,
         variant: 'destructive',
       });
     },
@@ -305,7 +329,7 @@ export default function QuotationManagement() {
         <div className="relative w-full md:max-w-md">
           <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
           <Input
-            placeholder="Search by ID, RFQ ID, Customer, Product..."
+            placeholder="Search by ID, RFQ Title, Remarks..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="pl-9 h-10 w-full"
@@ -313,22 +337,10 @@ export default function QuotationManagement() {
         </div>
         <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
           <Select
-            options={rfqOptions}
-            value={rfqFilter}
-            onChange={(e) => setRfqFilter(e.target.value)}
-            className="w-full sm:w-36"
-          />
-          <Select
-            options={customerOptions}
-            value={customerFilter}
-            onChange={(e) => setCustomerFilter(e.target.value)}
-            className="w-full sm:w-44"
-          />
-          <Select
             options={statusOptions}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full sm:w-36"
+            className="w-full sm:w-44"
           />
         </div>
       </div>
@@ -368,15 +380,17 @@ export default function QuotationManagement() {
       {/* 1. Add Quotation Drawer */}
       <Drawer
         isOpen={isAddOpen}
-        onClose={() => setIsAddOpen(false)}
+        onClose={handleCancelAdd}
         title="Create Quotation"
         description="Draft a pricing proposal in response to an active customer RFQ."
         size="lg"
       >
         <QuotationForm
-          onCancel={() => setIsAddOpen(false)}
+          onCancel={handleCancelAdd}
           onSubmit={(values) => createMutation.mutate(values)}
           isLoading={createMutation.isPending}
+          eligibleRfqs={rfqsData?.results || []}
+          initialData={initialRfqId ? { rfq: initialRfqId, rfqRawId: initialRfqId } : undefined}
         />
       </Drawer>
 

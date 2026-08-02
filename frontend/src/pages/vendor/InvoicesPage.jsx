@@ -92,15 +92,58 @@ export default function InvoicesPage() {
       setIsFormOpen(false)
     },
     onError: (err) => {
+      const errMsg = err?.response?.data?.purchase_order?.[0] || err?.response?.data?.detail || err.message || 'An error occurred while submitting invoice.'
       toast({
         title: 'Submission Failed',
-        description: err.message || 'An error occurred while submitting invoice.',
+        description: errMsg,
         variant: 'destructive',
       })
     },
   })
 
-  // 4. Update Mutation
+  // 4. Verify Mutation
+  const verifyMutation = useMutation({
+    mutationFn: (id) => invoiceService.verifyInvoice(id),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['invoices'] })
+      queryClient.invalidateQueries({ queryKey: ['invoiceStats'] })
+      toast({
+        title: 'Invoice Verified',
+        description: `Invoice ${data.invoiceNumber} status set to Verified.`,
+        variant: 'success',
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: 'Verification Failed',
+        description: err?.response?.data?.detail || err.message || 'Failed to verify invoice.',
+        variant: 'destructive',
+      })
+    },
+  })
+
+  // 5. Pay Mutation
+  const payMutation = useMutation({
+    mutationFn: (id) => invoiceService.payInvoice(id),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['invoices'] })
+      queryClient.invalidateQueries({ queryKey: ['invoiceStats'] })
+      toast({
+        title: 'Invoice Marked Paid',
+        description: `Invoice ${data.invoiceNumber} status set to Paid.`,
+        variant: 'success',
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: 'Action Failed',
+        description: err?.response?.data?.detail || err.message || 'Failed to mark invoice as paid.',
+        variant: 'destructive',
+      })
+    },
+  })
+
+  // 6. Update Mutation
   const updateMutation = useMutation({
     mutationFn: ({ id, updates }) => invoiceService.updateInvoice(id, updates),
     onSuccess: (data) => {
@@ -323,8 +366,9 @@ export default function InvoicesPage() {
           setIsFormOpen(true)
         }}
         onDelete={handleDeleteRow}
-        onMarkPaid={(inv) => updateMutation.mutate({ id: inv.id, updates: { status: 'paid', paymentDate: new Date().toISOString().split('T')[0] } })}
-        onCancel={(inv) => updateMutation.mutate({ id: inv.id, updates: { status: 'cancelled' } })}
+        onVerify={(inv) => verifyMutation.mutate(inv.rawId || inv.id)}
+        onMarkPaid={(inv) => payMutation.mutate(inv.rawId || inv.id)}
+        onCancel={(inv) => updateMutation.mutate({ id: inv.rawId || inv.id, updates: { status: 'cancelled' } })}
         selectedRows={selectedRows}
         setSelectedRows={setSelectedRows}
         onBulkAction={handleBulkAction}

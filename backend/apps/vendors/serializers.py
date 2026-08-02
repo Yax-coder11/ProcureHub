@@ -104,7 +104,7 @@ class VendorDetailSerializer(serializers.ModelSerializer):
         # Import here to avoid circular import with dashboard models
         try:
             from apps.dashboard.models import RFQ
-            return RFQ.objects.filter(assigned_vendor__company_name=obj.company_name).count()
+            return RFQ.objects.filter(assigned_vendors__company_name=obj.company_name).count()
         except Exception:
             return 0
 

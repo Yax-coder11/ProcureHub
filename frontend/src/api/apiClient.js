@@ -79,7 +79,13 @@ function _forceLogout() {
 
 apiClient.interceptors.response.use(
   // 2xx — pass through unchanged
-  (response) => response,
+  (response) => {
+    const method = response.config?.method?.toUpperCase()
+    if (method && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+      window.dispatchEvent(new Event('dashboard:clear_cache'))
+    }
+    return response
+  },
 
   async (error) => {
     const originalRequest = error.config

@@ -97,6 +97,17 @@ export default function useDashboard() {
     load()
   }, [load])
 
+  useEffect(() => {
+    const handleClearCache = () => {
+      _clearCache()
+      load(true)
+    }
+    window.addEventListener('dashboard:clear_cache', handleClearCache)
+    return () => {
+      window.removeEventListener('dashboard:clear_cache', handleClearCache)
+    }
+  }, [load])
+
   return {
     sidebar:      data?.sidebar       ?? [],
     quickActions: data?.quick_actions ?? [],
@@ -106,4 +117,8 @@ export default function useDashboard() {
     error,
     refresh,
   }
+}
+
+export function clearDashboardCache() {
+  _clearCache()
 }

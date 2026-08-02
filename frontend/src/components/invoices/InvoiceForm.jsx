@@ -6,6 +6,7 @@ import { Dialog } from '../ui/dialog';
 import { Input } from '../ui/input';
 import { Select } from '../ui/select';
 import { Button } from '../ui/button';
+import { invoiceService } from '../../services/invoiceService';
 
 // Form validation schema
 const invoiceFormSchema = z.object({
@@ -16,24 +17,44 @@ const invoiceFormSchema = z.object({
 });
 
 export function InvoiceForm({ isOpen, onClose, onSubmit, initialData }) {
-  const purchaseOrders = [
-    { value: 'PO-2026-0002', label: 'PO-2026-0002 (National Office Stationers - ₹93,725)' },
-    { value: 'PO-2026-0003', label: 'PO-2026-0003 (Swift Cargo Carriers - ₹4,29,800)' },
-    { value: 'PO-2026-0004', label: 'PO-2026-0004 (Vanguard Legal Associates - ₹53,100)' },
-  ];
+  const [approvedPOs, setApprovedPOs] = React.useState([]);
+  const [loadingPOs, setLoadingPOs] = React.useState(false);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      setLoadingPOs(true);
+      invoiceService.getApprovedPurchaseOrders()
+        .then((pos) => setApprovedPOs(pos))
+        .catch((err) => console.error('Failed to load approved POs:', err))
+        .finally(() => setLoadingPOs(false));
+    }
+  }, [isOpen]);
+
+  const purchaseOrderOptions = React.useMemo(() => {
+    return approvedPOs.map((po) => {
+      const amt = Number(po.total_amount || 0).toLocaleString('en-IN');
+      const vendorName = po.vendor_name || 'Vendor';
+      return {
+        value: String(po.id),
+        label: `${po.po_number} (${vendorName} - ₹${amt})`,
+        amount: Number(po.total_amount || 0),
+      };
+    });
+  }, [approvedPOs]);
 
   const defaultValues = React.useMemo(() => {
     if (initialData) {
       return {
-        purchaseOrderId: initialData.purchaseOrderId,
+        purchaseOrderId: String(initialData.rawId || initialData.purchaseOrderId || initialData.id),
         dueDate: initialData.dueDate,
         amount: initialData.amount,
         notes: initialData.notes || '',
       };
     }
+    const futureDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
     return {
       purchaseOrderId: '',
-      dueDate: '',
+      dueDate: futureDate,
       amount: 0,
       notes: '',
     };
@@ -56,7 +77,6 @@ export function InvoiceForm({ isOpen, onClose, onSubmit, initialData }) {
 
   const handleFormSubmit = (data) => {
     onSubmit(data);
-    reset();
   };
 
   return (
@@ -64,7 +84,7 @@ export function InvoiceForm({ isOpen, onClose, onSubmit, initialData }) {
       isOpen={isOpen}
       onClose={onClose}
       title={initialData ? `Edit Invoice - ${initialData.invoiceNumber}` : 'Create Invoice'}
-      description="Submit billing details against a Purchase Order"
+      description="Submit billing details against an Approved Purchase Order"
       size="md"
       footer={
         <div className="flex justify-end gap-2 w-full">
@@ -79,27 +99,35 @@ export function InvoiceForm({ isOpen, onClose, onSubmit, initialData }) {
     >
       <form className="space-y-4 text-slate-700">
         <div>
-          <Select
-            label="Associated Purchase Order"
-            options={purchaseOrders}
-            placeholder="Select purchase order..."
-            error={errors.purchaseOrderId?.message}
-            {...register('purchaseOrderId')}
-            onChange={(e) => {
-              const val = e.target.value;
-              setValue('purchaseOrderId', val);
-              // Auto-fill amount based on chosen PO
-              if (val === 'PO-2026-0002') setValue('amount', 93725);
-              if (val === 'PO-2026-0003') setValue('amount', 429800);
-              if (val === 'PO-2026-0004') setValue('amount', 53100);
-            }}
-          />
+          {loadingPOs ? (
+            <div className="text-xs text-slate-500 py-2">Loading approved purchase orders...</div>
+          ) : purchaseOrderOptions.length === 0 && !initialData ? (
+            <div className="text-xs text-amber-600 bg-amber-50 p-2.5 rounded border border-amber-200">
+              No Approved Purchase Orders available for invoicing. Purchase Orders must be Approved by a Manager before an invoice can be created.
+            </div>
+          ) : (
+            <Select
+              label="Associated Approved Purchase Order *"
+              options={purchaseOrderOptions}
+              placeholder="Select approved purchase order..."
+              error={errors.purchaseOrderId?.message}
+              {...register('purchaseOrderId')}
+              onChange={(e) => {
+                const val = e.target.value;
+                setValue('purchaseOrderId', val);
+                const selectedPo = purchaseOrderOptions.find((p) => p.value === val);
+                if (selectedPo && selectedPo.amount) {
+                  setValue('amount', selectedPo.amount);
+                }
+              }}
+            />
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-4">
           <div>
             <Input
-              label="Invoice Amount (INR)"
+              label="Invoice Amount (INR) *"
               type="number"
               error={errors.amount?.message}
               {...register('amount', { valueAsNumber: true })}
@@ -107,7 +135,7 @@ export function InvoiceForm({ isOpen, onClose, onSubmit, initialData }) {
           </div>
           <div>
             <Input
-              label="Payment Due Date"
+              label="Payment Due Date *"
               type="date"
               error={errors.dueDate?.message}
               {...register('dueDate')}
@@ -118,7 +146,7 @@ export function InvoiceForm({ isOpen, onClose, onSubmit, initialData }) {
         <div>
           <Input
             label="Notes & Terms"
-            placeholder="e.g. Bank wire transfer details or COD comments..."
+            placeholder="e.g. Bank wire transfer details or clearance terms..."
             error={errors.notes?.message}
             {...register('notes')}
           />

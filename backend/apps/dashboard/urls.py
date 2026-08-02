@@ -1,13 +1,54 @@
 from django.urls import path
 
-from .views import DashboardActivityView, DashboardStatsView, DashboardView
+from .views import (
+    DashboardActivityView,
+    DashboardStatsView,
+    DashboardView,
+    RFQViewSet,
+    VendorQuotationListCreateView,
+    VendorQuotationDetailView,
+    VendorQuotationStatsView,
+    SelectWinningQuotationView,
+    PurchaseOrderListCreateView,
+    PurchaseOrderDetailView,
+    ApprovePurchaseOrderView,
+    RejectPurchaseOrderView,
+    InvoiceListCreateView,
+    InvoiceDetailView,
+    VerifyInvoiceView,
+    PayInvoiceView,
+    InvoiceStatsView,
+)
 
 urlpatterns = [
-    # ── Unified endpoint (preferred) ─────────────────────────────────────
-    # Returns sidebar config, stats, activities, and quick actions in one call.
+    # ── Unified unified dashboard ─────────────────────────────────────────
     path("", DashboardView.as_view(), name="dashboard"),
 
-    # ── Legacy endpoints — kept so any existing integrations don't break ──
+    # ── Legacy endpoints ──────────────────────────────────────────────────
     path("stats/", DashboardStatsView.as_view(), name="dashboard-stats"),
     path("activity/", DashboardActivityView.as_view(), name="dashboard-activity"),
+
+    # ── RFQ Sourcing module ───────────────────────────────────────────────
+    path("rfqs/", RFQViewSet.as_view({"get": "list", "post": "create"}), name="rfq-list"),
+    path("rfqs/active-vendors/", RFQViewSet.as_view({"get": "active_vendors"}), name="rfq-active-vendors"),
+    path("rfqs/<int:pk>/", RFQViewSet.as_view({"get": "retrieve", "put": "update", "patch": "partial_update", "delete": "destroy"}), name="rfq-detail"),
+
+    # ── Quotation module ──────────────────────────────────────────────────
+    path("quotations/stats/", VendorQuotationStatsView.as_view(), name="vendor-quotation-stats"),
+    path("quotations/", VendorQuotationListCreateView.as_view(), name="vendor-quotation-list"),
+    path("quotations/<int:pk>/", VendorQuotationDetailView.as_view(), name="vendor-quotation-detail"),
+    path("quotations/<int:pk>/select-winner/", SelectWinningQuotationView.as_view(), name="select-winning-quotation"),
+
+    # ── Purchase Order module ─────────────────────────────────────────────
+    path("purchase-orders/", PurchaseOrderListCreateView.as_view(), name="po-list"),
+    path("purchase-orders/<int:pk>/", PurchaseOrderDetailView.as_view(), name="po-detail"),
+    path("purchase-orders/<int:pk>/approve/", ApprovePurchaseOrderView.as_view(), name="po-approve"),
+    path("purchase-orders/<int:pk>/reject/", RejectPurchaseOrderView.as_view(), name="po-reject"),
+
+    # ── Invoice module ────────────────────────────────────────────────────
+    path("invoices/stats/", InvoiceStatsView.as_view(), name="invoice-stats"),
+    path("invoices/", InvoiceListCreateView.as_view(), name="invoice-list"),
+    path("invoices/<int:pk>/", InvoiceDetailView.as_view(), name="invoice-detail"),
+    path("invoices/<int:pk>/verify/", VerifyInvoiceView.as_view(), name="invoice-verify"),
+    path("invoices/<int:pk>/pay/", PayInvoiceView.as_view(), name="invoice-pay"),
 ]

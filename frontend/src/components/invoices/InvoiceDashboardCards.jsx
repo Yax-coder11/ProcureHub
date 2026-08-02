@@ -21,11 +21,18 @@ export function InvoiceDashboardCards({ isLoading, stats }) {
       description: 'Total invoices generated',
     },
     {
-      title: 'Pending Payment',
+      title: 'Pending Verification',
       value: stats?.pendingCount,
       icon: Hourglass,
       color: 'border-l-4 border-l-amber-500 text-amber-600 bg-amber-50/40',
-      description: 'Awaiting cash clearance',
+      description: 'Awaiting verification',
+    },
+    {
+      title: 'Verified Invoices',
+      value: stats?.verifiedCount,
+      icon: CheckCircle2,
+      color: 'border-l-4 border-l-blue-500 text-blue-600 bg-blue-50/40',
+      description: 'Verified & ready for payment',
     },
     {
       title: 'Paid Invoices',
@@ -35,15 +42,8 @@ export function InvoiceDashboardCards({ isLoading, stats }) {
       description: 'Cleared invoices',
     },
     {
-      title: 'Cancelled Invoices',
-      value: stats?.cancelledCount,
-      icon: XCircle,
-      color: 'border-l-4 border-l-rose-500 text-rose-600 bg-rose-50/40',
-      description: 'Voided invoices',
-    },
-    {
       title: 'Total Invoiced Value',
-      value: stats?.totalAmount ? formatCurrency(stats.totalAmount) : undefined,
+      value: stats?.totalAmount !== undefined ? formatCurrency(stats.totalAmount) : undefined,
       icon: IndianRupee,
       color: 'border-l-4 border-l-violet-500 text-violet-600 bg-violet-50/40',
       description: 'Excluding cancelled value',

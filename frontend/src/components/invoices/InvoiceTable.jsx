@@ -30,6 +30,7 @@ export function InvoiceTable({
   onViewDetails,
   onEdit,
   onDelete,
+  onVerify,
   onMarkPaid,
   onCancel,
   selectedRows,
@@ -76,6 +77,9 @@ export function InvoiceTable({
     switch (status) {
       case 'paid':
         return 'success';
+      case 'verified':
+        return 'info';
+      case 'pending':
       case 'pending_payment':
         return 'warning';
       case 'cancelled':
@@ -333,40 +337,54 @@ export function InvoiceTable({
                               <Edit2 className="h-3.5 w-3.5 mr-2 text-slate-400" />
                               Edit Notes
                             </button>
-                            {row.status === 'pending_payment' && (
-                              <>
-                                <button
-                                  onClick={() => {
-                                    onMarkPaid(row);
-                                    setActiveActionsRowId(null);
-                                  }}
-                                  className="flex items-center w-full px-2.5 py-1.5 text-xs text-emerald-650 hover:bg-emerald-50 rounded-lg"
-                                >
-                                  <CheckCircle className="h-3.5 w-3.5 mr-2 text-emerald-500" />
-                                  Mark as Paid
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    onCancel(row);
-                                    setActiveActionsRowId(null);
-                                  }}
-                                  className="flex items-center w-full px-2.5 py-1.5 text-xs text-rose-600 hover:bg-rose-50 rounded-lg"
-                                >
-                                  <XCircle className="h-3.5 w-3.5 mr-2 text-rose-500" />
-                                  Cancel Invoice
-                                </button>
-                              </>
+                            {(row.status === 'pending' || row.status === 'pending_payment') && onVerify && (
+                              <button
+                                onClick={() => {
+                                  onVerify(row);
+                                  setActiveActionsRowId(null);
+                                }}
+                                className="flex items-center w-full px-2.5 py-1.5 text-xs text-blue-600 hover:bg-blue-50 rounded-lg"
+                              >
+                                <CheckCircle className="h-3.5 w-3.5 mr-2 text-blue-500" />
+                                Verify Invoice
+                              </button>
                             )}
-                            <button
-                              onClick={() => {
-                                onDelete(row);
-                                setActiveActionsRowId(null);
-                              }}
-                              className="flex items-center w-full px-2.5 py-1.5 text-xs text-rose-700 hover:bg-rose-50 rounded-lg"
-                            >
-                              <Trash2 className="h-3.5 w-3.5 mr-2 text-rose-500" />
-                              Delete
-                            </button>
+                            {(row.status === 'pending' || row.status === 'pending_payment' || row.status === 'verified') && onMarkPaid && (
+                              <button
+                                onClick={() => {
+                                  onMarkPaid(row);
+                                  setActiveActionsRowId(null);
+                                }}
+                                className="flex items-center w-full px-2.5 py-1.5 text-xs text-emerald-650 hover:bg-emerald-50 rounded-lg"
+                              >
+                                <CheckCircle className="h-3.5 w-3.5 mr-2 text-emerald-500" />
+                                Mark as Paid
+                              </button>
+                            )}
+                            {row.status !== 'cancelled' && row.status !== 'paid' && onCancel && (
+                              <button
+                                onClick={() => {
+                                  onCancel(row);
+                                  setActiveActionsRowId(null);
+                                }}
+                                className="flex items-center w-full px-2.5 py-1.5 text-xs text-rose-600 hover:bg-rose-50 rounded-lg"
+                              >
+                                <XCircle className="h-3.5 w-3.5 mr-2 text-rose-500" />
+                                Cancel Invoice
+                              </button>
+                            )}
+                            {onDelete && (
+                              <button
+                                onClick={() => {
+                                  onDelete(row);
+                                  setActiveActionsRowId(null);
+                                }}
+                                className="flex items-center w-full px-2.5 py-1.5 text-xs text-rose-700 hover:bg-rose-50 rounded-lg"
+                              >
+                                <Trash2 className="h-3.5 w-3.5 mr-2 text-rose-500" />
+                                Delete
+                              </button>
+                            )}
                           </div>
                         )}
                       </td>

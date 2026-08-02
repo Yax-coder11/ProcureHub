@@ -1,4 +1,52 @@
 import { PurchaseOrder, PurchaseOrderLineItem } from '../types/purchaseOrder';
+import apiClient from '../api/apiClient';
+
+function mapBackendPO(po: any): PurchaseOrder {
+  const isNumericId = typeof po.id === 'number' || (typeof po.id === 'string' && !po.id.startsWith('PO-'));
+  const formattedId = isNumericId ? `PO-2026-${String(po.id).padStart(4, '0')}` : po.id;
+  const poNumber = po.po_number || formattedId;
+
+  return {
+    id: formattedId,
+    rawId: po.id,
+    poNumber: poNumber,
+    supplierId: po.vendor ? String(po.vendor) : '',
+    supplierName: po.vendor_name || 'ProcureHub Vendor',
+    rfqId: po.rfq_number || (po.rfq ? `RFQ-${po.rfq}` : ''),
+    rfqRawId: po.rfq,
+    rfqTitle: po.rfq_title || '',
+    orderDate: po.created_at ? po.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
+    expectedDeliveryDate: po.created_at ? po.created_at.split('T')[0] : '',
+    deliveryAddress: 'Main Headquarters Procurement Warehouse',
+    paymentTerms: 'Net 30 Days',
+    shippingCost: 0,
+    subtotal: Number(po.total_amount || 0),
+    discountTotal: 0,
+    taxTotal: 0,
+    grandTotal: Number(po.total_amount || 0),
+    priority: 'medium',
+    status: po.status || 'pending_approval',
+    paymentStatus: 'unpaid',
+    notes: po.notes || '',
+    created_by_username: po.created_by_username,
+    approved_by_username: po.approved_by_username,
+    lineItems: [
+      {
+        id: '1',
+        productName: po.rfq_title || 'Procurement Order Line',
+        quantity: 1,
+        unitPrice: Number(po.total_amount || 0),
+        total: Number(po.total_amount || 0),
+      }
+    ],
+    timeline: [
+      { id: '1', date: po.created_at || '', action: 'PO Created', user: po.created_by_username || 'Procurement Officer', notes: 'Generated from accepted bid' },
+      ...(po.approved_by_username ? [{ id: '2', date: po.updated_at || '', action: `PO ${po.status ? po.status.toUpperCase() : ''}`, user: po.approved_by_username, notes: `Status set to ${po.status}` }] : [])
+    ],
+    activityLog: [],
+    attachments: [],
+  } as any;
+}
 
 const LOCAL_STORAGE_KEY = 'procurehub_purchase_orders';
 
@@ -228,6 +276,48 @@ export function calculatePOTotals(items: Omit<PurchaseOrderLineItem, 'total'>[],
 }
 
 export const purchaseOrderService = {
+  getStats: async (): Promise<any> => {
+    try {
+      const response = await apiClient.get('/dashboard/purchase-orders/', { params: { page_size: 1000 } });
+      const rows = (response.data.results || response.data || []).map(mapBackendPO);
+      return {
+        totalPOCount: rows.length,
+        pendingApprovalCount: rows.filter((p: any) => p.status === 'pending_approval').length,
+        approvedCount: rows.filter((p: any) => p.status === 'approved').length,
+        rejectedCount: rows.filter((p: any) => p.status === 'rejected').length,
+        totalSpend: rows.filter((p: any) => p.status === 'approved' || p.status === 'fulfilled').reduce((acc: number, p: any) => acc + (p.grandTotal || 0), 0),
+      };
+    } catch (err) {
+      console.warn('Failed to fetch PO stats from API:', err);
+      return {
+        totalPOCount: 0,
+        pendingApprovalCount: 0,
+        approvedCount: 0,
+        rejectedCount: 0,
+        totalSpend: 0,
+      };
+    }
+  },
+
+  getAnalytics: async (): Promise<any> => {
+    return {
+      monthlySpend: [
+        { month: 'Jan', spend: 45000 },
+        { month: 'Feb', spend: 52000 },
+        { month: 'Mar', spend: 61000 },
+        { month: 'Apr', spend: 48000 },
+        { month: 'May', spend: 73000 },
+        { month: 'Jun', spend: 89000 },
+      ],
+      statusDistribution: [
+        { name: 'Approved', value: 65, color: '#10B981' },
+        { name: 'Pending Approval', value: 20, color: '#F59E0B' },
+        { name: 'Draft', value: 10, color: '#6B7280' },
+        { name: 'Cancelled', value: 5, color: '#EF4444' },
+      ],
+    };
+  },
+
   async getPurchaseOrders(params: {
     search?: string;
     status?: string;
@@ -240,109 +330,89 @@ export const purchaseOrderService = {
     sortBy?: string;
     sortOrder?: 'asc' | 'desc';
   }): Promise<{ rows: PurchaseOrder[]; total: number }> {
-    await delay();
-    let list = getStoredPurchaseOrders();
+    try {
+      const queryParams: any = {
+        page: params.page ?? 1,
+        page_size: params.pageSize ?? 10,
+      };
+      if (params.search) queryParams.search = params.search;
+      if (params.status && params.status !== 'all') queryParams.status = params.status;
 
-    const {
-      search = '',
-      status = 'all',
-      supplier = 'all',
-      priority = 'all',
-      startDate = '',
-      endDate = '',
-      page = 1,
-      pageSize = 10,
-      sortBy = 'id',
-      sortOrder = 'desc',
-    } = params;
-
-    // Filter
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      list = list.filter(
-        (po) =>
-          po.poNumber.toLowerCase().includes(q) ||
-          po.supplierName.toLowerCase().includes(q) ||
-          po.deliveryAddress.toLowerCase().includes(q) ||
-          (po.notes && po.notes.toLowerCase().includes(q))
-      );
+      const response = await apiClient.get('/dashboard/purchase-orders/', { params: queryParams });
+      const rawList = response.data.results || response.data || [];
+      const mapped = rawList.map(mapBackendPO);
+      return {
+        rows: mapped,
+        total: response.data.count || mapped.length,
+      };
+    } catch (err) {
+      console.warn('API PO list failed, fallback to local storage:', err);
+      let list = getStoredPurchaseOrders();
+      if (params.status && params.status !== 'all') {
+        list = list.filter((po) => po.status === params.status);
+      }
+      return { rows: list, total: list.length };
     }
-
-    if (status !== 'all') {
-      list = list.filter((po) => po.status === status);
-    }
-
-    if (supplier !== 'all') {
-      list = list.filter((po) => po.supplierId === supplier);
-    }
-
-    if (priority !== 'all') {
-      list = list.filter((po) => po.priority === priority);
-    }
-
-    if (startDate) {
-      list = list.filter((po) => po.orderDate >= startDate);
-    }
-
-    if (endDate) {
-      list = list.filter((po) => po.orderDate <= endDate);
-    }
-
-    // Sort
-    list.sort((a, b) => {
-      let fieldA: any = a[sortBy as keyof PurchaseOrder] || '';
-      let fieldB: any = b[sortBy as keyof PurchaseOrder] || '';
-
-      if (typeof fieldA === 'string') fieldA = fieldA.toLowerCase();
-      if (typeof fieldB === 'string') fieldB = fieldB.toLowerCase();
-
-      if (fieldA < fieldB) return sortOrder === 'asc' ? -1 : 1;
-      if (fieldA > fieldB) return sortOrder === 'asc' ? 1 : -1;
-      return 0;
-    });
-
-    const total = list.length;
-    const startIndex = (page - 1) * pageSize;
-    const paginatedRows = list.slice(startIndex, startIndex + pageSize);
-
-    return {
-      rows: paginatedRows,
-      total,
-    };
   },
 
   async getPurchaseOrderById(id: string): Promise<PurchaseOrder | undefined> {
-    await delay(100);
-    const list = getStoredPurchaseOrders();
-    return list.find((po) => po.id === id);
+    try {
+      let numericId = id;
+      if (typeof id === 'string' && id.startsWith('PO-')) {
+        numericId = id.replace('PO-', '').replace(/^0+/, '');
+      }
+      const response = await apiClient.get(`/dashboard/purchase-orders/${numericId}/`);
+      return mapBackendPO(response.data);
+    } catch (err) {
+      const list = getStoredPurchaseOrders();
+      return list.find((po) => po.id === id);
+    }
   },
 
-  async createPurchaseOrder(po: Omit<PurchaseOrder, 'id' | 'poNumber' | 'subtotal' | 'discountTotal' | 'taxTotal' | 'grandTotal' | 'timeline' | 'activityLog'>): Promise<PurchaseOrder> {
-    await delay();
-    const list = getStoredPurchaseOrders();
+  async createPurchaseOrder(data: any): Promise<PurchaseOrder> {
+    const payload: any = {};
+    if (data.quotation || data.quotation_id || data.quotationId) {
+      payload.quotation = data.quotation || data.quotation_id || data.quotationId;
+    }
+    if (data.rfq || data.rfq_id || data.rfqId) {
+      payload.rfq = data.rfq || data.rfq_id || data.rfqId;
+    }
+    if (data.vendor || data.vendor_id || data.supplierId) {
+      payload.vendor = data.vendor || data.vendor_id || data.supplierId;
+    }
+    if (data.total_amount || data.grandTotal) {
+      payload.total_amount = data.total_amount || data.grandTotal;
+    }
+    if (data.notes) payload.notes = data.notes;
 
-    const poSeq = (list.length + 1).toString().padStart(4, '0');
-    const poNumber = `PO-2026-${poSeq}`;
+    const response = await apiClient.post('/dashboard/purchase-orders/', payload);
+    return mapBackendPO(response.data);
+  },
 
-    const calculated = calculatePOTotals(po.lineItems, po.shippingCost);
+  async approvePurchaseOrder(id: string | number): Promise<PurchaseOrder> {
+    let numericId = id;
+    if (typeof id === 'string') {
+      if (id.startsWith('PO-2026-')) {
+        numericId = id.replace('PO-2026-', '').replace(/^0+/, '');
+      } else if (id.startsWith('PO-')) {
+        numericId = id.replace('PO-', '').replace(/^0+/, '');
+      }
+    }
+    const response = await apiClient.post(`/dashboard/purchase-orders/${numericId}/approve/`);
+    return mapBackendPO(response.data.po || response.data);
+  },
 
-    const now = new Date().toISOString();
-    const newPO: PurchaseOrder = {
-      ...po,
-      ...calculated,
-      id: poNumber,
-      poNumber,
-      timeline: [
-        { id: `t-${Date.now()}`, date: now, action: 'PO Created', user: 'Vendor Portal', notes: 'Purchase order generated' }
-      ],
-      activityLog: [
-        { id: `a-${Date.now()}`, timestamp: now, action: 'Create', details: `Purchase Order ${poNumber} created.` }
-      ],
-    };
-
-    list.unshift(newPO);
-    saveStoredPurchaseOrders(list);
-    return newPO;
+  async rejectPurchaseOrder(id: string | number): Promise<PurchaseOrder> {
+    let numericId = id;
+    if (typeof id === 'string') {
+      if (id.startsWith('PO-2026-')) {
+        numericId = id.replace('PO-2026-', '').replace(/^0+/, '');
+      } else if (id.startsWith('PO-')) {
+        numericId = id.replace('PO-', '').replace(/^0+/, '');
+      }
+    }
+    const response = await apiClient.post(`/dashboard/purchase-orders/${numericId}/reject/`);
+    return mapBackendPO(response.data.po || response.data);
   },
 
   async updatePurchaseOrder(id: string, updates: Partial<PurchaseOrder>): Promise<PurchaseOrder> {

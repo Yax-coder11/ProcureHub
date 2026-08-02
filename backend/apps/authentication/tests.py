@@ -23,7 +23,7 @@ class AuthenticationTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("Password must be between 8 and 10 characters long.", str(response.data))
+        self.assertIn("Password must be at least 8 characters long.", str(response.data))
 
     def test_register_and_login_flow(self):
         register_url = reverse("authentication:register")
@@ -33,8 +33,8 @@ class AuthenticationTests(APITestCase):
         response = self.client.post(
             register_url,
             {
-                "username": "vendor1",
-                "email": "vendor1@example.com",
+                "username": "vendor1_test",
+                "email": "vendor1_test@example.com",
                 "password": "Abc12345",
                 "password_confirm": "Abc12345",
                 "first_name": "Vendor",
@@ -45,11 +45,11 @@ class AuthenticationTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertTrue(User.objects.filter(username="vendor1").exists())
+        self.assertTrue(User.objects.filter(username="vendor1_test").exists())
 
         response = self.client.post(
             login_url,
-            {"username": "vendor1", "password": "StrongPass123!"},
+            {"username": "vendor1_test", "password": "Abc12345"},
             format="json",
         )
 
@@ -60,4 +60,4 @@ class AuthenticationTests(APITestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
         profile_response = self.client.get(profile_url)
         self.assertEqual(profile_response.status_code, status.HTTP_200_OK)
-        self.assertEqual(profile_response.data["username"], "vendor1")
+        self.assertEqual(profile_response.data["username"], "vendor1_test")

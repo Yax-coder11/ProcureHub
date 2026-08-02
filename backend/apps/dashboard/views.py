@@ -208,7 +208,7 @@ def _build_admin(user):
         },
     ]
 
-    rfqs = RFQ.objects.select_related("created_by", "assigned_vendor").order_by("-created_at")[:10]
+    rfqs = RFQ.objects.select_related("created_by").prefetch_related("assigned_vendors").order_by("-created_at")[:10]
     pos = PurchaseOrder.objects.select_related("vendor", "created_by").order_by("-created_at")[:10]
 
     activities = [
@@ -285,7 +285,8 @@ def _build_procurement(user):
 
     open_rfqs = (
         RFQ.objects.filter(status__in=["open", "assigned", "comparison_pending"])
-        .select_related("created_by", "assigned_vendor")
+        .select_related("created_by")
+        .prefetch_related("assigned_vendors")
         .order_by("-created_at")[:10]
     )
     recent_pos = (
@@ -368,7 +369,8 @@ def _build_manager(user):
     )
     comparison_rfqs = (
         RFQ.objects.filter(status="comparison_pending")
-        .select_related("created_by", "assigned_vendor")
+        .select_related("created_by")
+        .prefetch_related("assigned_vendors")
         .order_by("-created_at")[:5]
     )
 
@@ -400,95 +402,161 @@ def _build_manager(user):
 
 
 def _build_vendor(user):
+    # Ensure vendor profile exists for the user
     try:
         vendor = user.vendor_profile
     except Vendor.DoesNotExist:
-        return _vendor_no_profile(), []
+        vendor = Vendor.objects.create(
+            user=user,
+            company_name=user.username.capitalize() + " Company",
+            contact_email=user.email or "vendor@example.com",
+            status="active"
+        )
 
     stats = [
         {
-            "key": "assigned_rfqs",
-            "title": "Assigned RFQs",
-            "value": RFQ.objects.filter(assigned_vendor=vendor).exclude(
-                status__in=["closed", "rejected"]
-            ).count(),
-            "detail": f"{RFQ.objects.filter(assigned_vendor=vendor, status='open').count()} open",
+            "key": "total_rfqs_assigned",
+            "title": "Total RFQs Assigned",
+            "value": RFQ.objects.filter(assigned_vendors=vendor).count(),
+            "detail": "All-time assignments",
             "icon": "bi-file-earmark-text",
             "tone": "primary",
         },
         {
+            "key": "pending_rfqs",
+            "title": "Pending RFQs",
+            "value": RFQ.objects.filter(assigned_vendors=vendor, status__in=["open", "assigned"]).count(),
+            "detail": "Awaiting quotations",
+            "icon": "bi-hourglass-split",
+            "tone": "warning",
+        },
+        {
             "key": "submitted_quotations",
             "title": "Submitted Quotations",
-            "value": Quotation.objects.filter(
-                vendor=vendor, status__in=["submitted", "under_review", "accepted"]
-            ).count(),
-            "detail": f"{Quotation.objects.filter(vendor=vendor, status='accepted').count()} accepted",
+            "value": Quotation.objects.filter(vendor=vendor).exclude(status="draft").count(),
+            "detail": "Active bids submitted",
             "icon": "bi-clipboard-data",
             "tone": "info",
         },
         {
-            "key": "approved_quotations",
-            "title": "Approved Quotations",
-            "value": Quotation.objects.filter(vendor=vendor, status="accepted").count(),
-            "detail": "Quotations accepted by procurement",
-            "icon": "bi-check2-circle",
+            "key": "active_pos",
+            "title": "Active Purchase Orders",
+            "value": PurchaseOrder.objects.filter(vendor=vendor, status="approved").count(),
+            "detail": "Approved and in-progress",
+            "icon": "bi-bag-check",
             "tone": "success",
         },
         {
-            "key": "purchase_orders",
-            "title": "Purchase Orders",
-            "value": PurchaseOrder.objects.filter(vendor=vendor).count(),
-            "detail": f"{PurchaseOrder.objects.filter(vendor=vendor, status='approved').count()} approved",
-            "icon": "bi-bag-check",
-            "tone": "warning",
-        },
-        {
-            "key": "invoices",
-            "title": "Invoices",
-            "value": Invoice.objects.filter(vendor=vendor).count(),
-            "detail": f"{Invoice.objects.filter(vendor=vendor, status='pending_payment').count()} pending payment",
+            "key": "pending_invoices",
+            "title": "Pending Invoices",
+            "value": Invoice.objects.filter(vendor=vendor, status__in=["pending", "pending_payment", "submitted", "verified"]).count(),
+            "detail": "Unpaid invoices total",
             "icon": "bi-receipt",
-            "tone": "secondary",
+            "tone": "danger",
         },
         {
-            "key": "pending_payments",
-            "title": "Pending Payments",
-            "value": Invoice.objects.filter(vendor=vendor, status="pending_payment").count(),
-            "detail": "Invoices awaiting payment",
-            "icon": "bi-clock",
-            "tone": "danger",
+            "key": "completed_orders",
+            "title": "Completed Orders",
+            "value": PurchaseOrder.objects.filter(vendor=vendor, status="fulfilled").count(),
+            "detail": "Fulfilled purchase orders",
+            "icon": "bi-check2-circle",
+            "tone": "secondary",
         },
     ]
 
-    assigned_rfqs = (
-        RFQ.objects.filter(assigned_vendor=vendor)
-        .order_by("-created_at")[:10]
-    )
-    quotations = (
-        Quotation.objects.filter(vendor=vendor)
-        .select_related("rfq")
-        .order_by("-created_at")[:10]
-    )
+    # Chronological Activity Timeline Query
+    from django.utils import timezone
+    activities_list = []
+
+    # 1. RFQs
+    rfqs = RFQ.objects.filter(assigned_vendors=vendor).order_by("-updated_at")[:10]
+    for rfq in rfqs:
+        activities_list.append({
+            "action": f"RFQ Assigned: {rfq.title}",
+            "detail": f"RFQ current status: {rfq.status.upper()}",
+            "status": rfq.status,
+            "timestamp": rfq.updated_at
+        })
+
+    # 2. Quotations
+    quotations_query = Quotation.objects.filter(vendor=vendor).select_related("rfq").order_by("-updated_at")[:10]
+    for q in quotations_query:
+        activities_list.append({
+            "action": f"Quotation {q.status.upper()}",
+            "detail": f"Bid for RFQ: {q.rfq.title if q.rfq else 'N/A'}",
+            "status": q.status,
+            "timestamp": q.updated_at
+        })
+
+    # 3. Purchase Orders
+    pos = PurchaseOrder.objects.filter(vendor=vendor, status__in=["approved", "fulfilled", "cancelled"]).order_by("-updated_at")[:10]
+    for po in pos:
+        activities_list.append({
+            "action": f"Purchase Order Received: PO #{po.po_number}",
+            "detail": f"Status: {po.status.upper()} | Amount: ${po.total_amount}",
+            "status": po.status,
+            "timestamp": po.updated_at
+        })
+
+    # 4. Invoices
+    invoices = Invoice.objects.filter(vendor=vendor).select_related("purchase_order").order_by("-updated_at")[:10]
+    for inv in invoices:
+        activities_list.append({
+            "action": f"Invoice Raised: #{inv.invoice_number}",
+            "detail": f"Status: {inv.status.upper()} | Amount: ${inv.amount}",
+            "status": inv.status,
+            "timestamp": inv.updated_at
+        })
+
+    # Sort all by timestamp descending, pick top 10
+    activities_list.sort(key=lambda x: x["timestamp"] if x["timestamp"] else timezone.now(), reverse=True)
+    
+    recent_activity_rows = []
+    for act in activities_list[:10]:
+        recent_activity_rows.append({
+            "action": act["action"],
+            "detail": act["detail"],
+            "status": act["status"],
+            "created_at": act["timestamp"].isoformat() if act["timestamp"] else None
+        })
+
+    # Recent assigned RFQs
+    assigned_rfqs = RFQ.objects.filter(assigned_vendors=vendor).order_by("-created_at")[:10]
+
+    # Recent Purchase Orders
+    recent_pos = PurchaseOrder.objects.filter(vendor=vendor, status__in=["approved", "fulfilled", "cancelled"]).order_by("-created_at")[:10]
 
     activities = [
         {
-            "section": "Assigned RFQs",
+            "section": "Recent Activity",
             "columns": [
-                {"key": "title",    "label": "RFQ Title"},
-                {"key": "deadline", "label": "Deadline"},
-                {"key": "status",   "label": "Status"},
+                {"key": "action",     "label": "Activity"},
+                {"key": "detail",     "label": "Detail"},
+                {"key": "status",     "label": "Status"},
+                {"key": "created_at", "label": "Date"},
+            ],
+            "rows": recent_activity_rows,
+        },
+        {
+            "section": "Recent RFQs",
+            "columns": [
+                {"key": "title",               "label": "RFQ Title"},
+                {"key": "created_by_username", "label": "Created By"},
+                {"key": "deadline",            "label": "Deadline"},
+                {"key": "status",              "label": "Status"},
             ],
             "rows": RFQSerializer(assigned_rfqs, many=True).data,
         },
         {
-            "section": "My Quotations",
+            "section": "Recent Purchase Orders",
             "columns": [
-                {"key": "rfq_title",   "label": "RFQ"},
-                {"key": "total_price", "label": "Total Price"},
-                {"key": "status",      "label": "Status"},
-                {"key": "submitted_at","label": "Submitted"},
+                {"key": "po_number",           "label": "PO Number"},
+                {"key": "total_amount",        "label": "Amount"},
+                {"key": "status",              "label": "Status"},
+                {"key": "created_by_username", "label": "Requested By"},
+                {"key": "created_at",          "label": "Date"},
             ],
-            "rows": QuotationSerializer(quotations, many=True).data,
+            "rows": PurchaseOrderSerializer(recent_pos, many=True).data,
         },
     ]
 
@@ -524,3 +592,660 @@ _ROLE_BUILDERS = {
 def _today():
     from django.utils import timezone
     return timezone.localdate()
+
+
+# ── Unified RFQ Sourcing & Quotations Views ───────────────────────────────
+
+from rest_framework import generics, permissions, viewsets, serializers as drf_serializers
+from rest_framework.decorators import action
+from rest_framework.pagination import PageNumberPagination
+from django.db import models as db_models
+from rest_framework.exceptions import PermissionDenied
+
+class RFQPagination(PageNumberPagination):
+    page_size = 10
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+class RFQViewSet(viewsets.ModelViewSet):
+    serializer_class = RFQSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    pagination_class = RFQPagination
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.role == "vendor":
+            try:
+                vendor = user.vendor_profile
+            except Vendor.DoesNotExist:
+                return RFQ.objects.none()
+            queryset = RFQ.objects.filter(assigned_vendors=vendor)
+        else:
+            # procurement officer, manager, admin see all RFQs
+            queryset = RFQ.objects.all()
+
+        queryset = queryset.select_related("created_by").prefetch_related("assigned_vendors")
+
+        # Apply search matching RFQ Number, Title, or Description
+        search = self.request.query_params.get("search")
+        if search:
+            queryset = queryset.filter(
+                db_models.Q(title__icontains=search) | 
+                db_models.Q(rfq_number__icontains=search) | 
+                db_models.Q(description__icontains=search)
+            )
+            
+        # Apply status filter
+        status = self.request.query_params.get("status")
+        if status and status != "all":
+            queryset = queryset.filter(status=status)
+            
+        # Apply priority filter
+        priority = self.request.query_params.get("priority")
+        if priority and priority != "all":
+            queryset = queryset.filter(priority=priority)
+            
+        # Apply category filter
+        category = self.request.query_params.get("category")
+        if category and category != "all":
+            queryset = queryset.filter(category=category)
+
+        # Apply sorting
+        sort_by = self.request.query_params.get("sort_by", "-created_at")
+        if not sort_by:
+            sort_by = self.request.query_params.get("ordering", "-created_at")
+        allowed_sorts = {
+            "rfq_number": "rfq_number",
+            "-rfq_number": "-rfq_number",
+            "title": "title",
+            "-title": "-title",
+            "deadline": "deadline",
+            "-deadline": "-deadline",
+            "created_at": "created_at",
+            "-created_at": "-created_at",
+            "status": "status",
+            "-status": "-status",
+            "priority": "priority",
+            "-priority": "-priority",
+            "assigned_date": "assigned_date",
+            "-assigned_date": "-assigned_date"
+        }
+        order_field = allowed_sorts.get(sort_by, "-created_at")
+        queryset = queryset.order_by(order_field)
+        
+        return queryset
+
+    def perform_create(self, serializer):
+        if self.request.user.role not in ["procurement_officer", "admin"]:
+            raise PermissionDenied("Only procurement officers or admins can create RFQs.")
+        serializer.save(created_by=self.request.user)
+
+    def perform_update(self, serializer):
+        if self.request.user.role not in ["procurement_officer", "admin", "manager"]:
+            raise PermissionDenied("Only procurement officers, managers, or admins can edit RFQs.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if self.request.user.role not in ["procurement_officer", "admin"]:
+            raise PermissionDenied("Only procurement officers or admins can delete RFQs.")
+        instance.delete()
+
+    @action(detail=False, methods=["get"], url_path="active-vendors")
+    def active_vendors(self, request):
+        from apps.vendors.models import Vendor as OfficialVendor
+        # Get active company names from registry
+        active_companies = OfficialVendor.objects.filter(status="active").values_list("company_name", flat=True)
+        # Find matching registered user-link profiles
+        vendors = Vendor.objects.filter(company_name__in=active_companies).order_by("company_name")
+        return Response([
+            {
+                "id": v.id,
+                "company_name": v.company_name,
+                "contact_email": v.contact_email
+            } for v in vendors
+        ])
+
+
+# ── Quotation Module Endpoints ────────────────────────────────────────────
+
+class QuotationPagination(PageNumberPagination):
+    page_size = 10
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+class VendorQuotationListCreateView(generics.ListCreateAPIView):
+    serializer_class = QuotationSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    pagination_class = QuotationPagination
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.role == "vendor":
+            try:
+                vendor = user.vendor_profile
+            except Vendor.DoesNotExist:
+                return Quotation.objects.none()
+            queryset = Quotation.objects.filter(vendor=vendor).select_related("rfq", "vendor")
+        else:
+            # procurement officer, manager, admin see all quotations
+            queryset = Quotation.objects.all().select_related("rfq", "vendor")
+            
+        # Filter by RFQ
+        rfq_param = self.request.query_params.get("rfq")
+        if rfq_param:
+            queryset = queryset.filter(rfq_id=rfq_param)
+
+        # Filter by Vendor
+        vendor_param = self.request.query_params.get("vendor")
+        if vendor_param:
+            queryset = queryset.filter(vendor_id=vendor_param)
+
+        # Apply search matching RFQ Title, RFQ Number, or Notes
+        search = self.request.query_params.get("search")
+        if search:
+            queryset = queryset.filter(
+                db_models.Q(rfq__title__icontains=search) |
+                db_models.Q(rfq__rfq_number__icontains=search) |
+                db_models.Q(notes__icontains=search)
+            )
+            
+        # Apply status filter
+        status = self.request.query_params.get("status")
+        if status and status != "all":
+            queryset = queryset.filter(status=status)
+            
+        # Apply sorting
+        sort_by = self.request.query_params.get("sort_by", "-created_at")
+        allowed_sorts = {
+            "created_at": "created_at",
+            "-created_at": "-created_at",
+            "submitted_at": "submitted_at",
+            "-submitted_at": "-submitted_at",
+            "total_price": "total_price",
+            "-total_price": "-total_price",
+            "status": "status",
+            "-status": "-status",
+        }
+        order_field = allowed_sorts.get(sort_by, "-created_at")
+        queryset = queryset.order_by(order_field)
+        
+        return queryset
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        if user.role != "vendor":
+            raise drf_serializers.ValidationError({"detail": "Only vendors can submit quotations."})
+        try:
+            vendor = user.vendor_profile
+        except Vendor.DoesNotExist:
+            raise drf_serializers.ValidationError({"detail": "Vendor profile not found."})
+            
+        rfq_id = self.request.data.get("rfq")
+        if not rfq_id:
+            raise drf_serializers.ValidationError({"rfq": "This field is required."})
+            
+        try:
+            rfq = RFQ.objects.get(pk=rfq_id)
+        except (RFQ.DoesNotExist, ValueError, TypeError):
+            raise drf_serializers.ValidationError({"rfq": "Selected RFQ does not exist."})
+            
+        # Check assignment
+        if not rfq.assigned_vendors.filter(id=vendor.id).exists():
+            raise drf_serializers.ValidationError({"rfq": "This RFQ is not assigned to your account."})
+            
+        # Check if already submitted
+        if Quotation.objects.filter(rfq=rfq, vendor=vendor).exists():
+            raise drf_serializers.ValidationError({"rfq": "You have already submitted a quotation for this RFQ."})
+            
+        # Check deadline
+        from django.utils import timezone
+        if rfq.deadline and timezone.localdate() > rfq.deadline:
+            raise drf_serializers.ValidationError({"rfq": "The deadline for this RFQ has already passed."})
+
+        serializer.save(vendor=vendor)
+        
+        # Auto advance RFQ status to quoted if status is assigned
+        if rfq.status == "assigned":
+            rfq.status = "quoted"
+            rfq.save(update_fields=["status", "updated_at"])
+
+
+class VendorQuotationDetailView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = QuotationSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.role == "vendor":
+            try:
+                vendor = user.vendor_profile
+            except Vendor.DoesNotExist:
+                return Quotation.objects.none()
+            return Quotation.objects.filter(vendor=vendor).select_related("rfq", "vendor")
+        else:
+            return Quotation.objects.all().select_related("rfq", "vendor")
+
+    def perform_update(self, serializer):
+        user = self.request.user
+        instance = self.get_object()
+        rfq = instance.rfq
+        
+        if user.role == "vendor":
+            # Check deadline
+            from django.utils import timezone
+            if rfq.deadline and timezone.localdate() > rfq.deadline:
+                raise drf_serializers.ValidationError({"detail": "Cannot update quotation. The RFQ deadline has already passed."})
+                
+            # Check status (editable only if draft or submitted)
+            if instance.status not in ["draft", "submitted"]:
+                raise drf_serializers.ValidationError({"detail": f"Cannot update quotation once it is {instance.status.upper()}."})
+                
+            serializer.save()
+            # If status becomes submitted, update RFQ status to 'quoted'
+            if serializer.validated_data.get("status") == "submitted" and rfq.status == "assigned":
+                rfq.status = "quoted"
+                rfq.save(update_fields=["status", "updated_at"])
+        else:
+            # procurement / admin can update status
+            serializer.save()
+
+
+class VendorQuotationStatsView(generics.GenericAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, *args, **kwargs):
+        user = request.user
+        if user.role == "vendor":
+            try:
+                vendor = user.vendor_profile
+            except Vendor.DoesNotExist:
+                return Response({"total": 0, "draft": 0, "submitted": 0, "accepted": 0, "rejected": 0})
+            qs = Quotation.objects.filter(vendor=vendor)
+        else:
+            qs = Quotation.objects.all()
+
+        return Response({
+            "total": qs.count(),
+            "draft": qs.filter(status="draft").count(),
+            "submitted": qs.filter(status="submitted").count(),
+            "accepted": qs.filter(status="accepted").count(),
+            "rejected": qs.filter(status="rejected").count()
+        })
+
+
+class SelectWinningQuotationView(generics.GenericAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk, *args, **kwargs):
+        user = request.user
+        if user.role not in ["procurement_officer", "manager", "admin"]:
+            raise PermissionDenied("Only procurement officers, managers, or admins can select a winning quotation.")
+        
+        from django.shortcuts import get_object_or_404
+        from django.db import transaction
+        from django.utils import timezone
+
+        quotation = get_object_or_404(Quotation, pk=pk)
+        rfq = quotation.rfq
+
+        with transaction.atomic():
+            # Mark selected quotation as accepted
+            quotation.status = "accepted"
+            if not quotation.submitted_at:
+                quotation.submitted_at = timezone.now()
+            quotation.save(update_fields=["status", "submitted_at", "updated_at"])
+
+            # Mark all other quotations for this RFQ as rejected
+            Quotation.objects.filter(rfq=rfq).exclude(id=quotation.id).update(status="rejected", updated_at=timezone.now())
+
+            # Update RFQ status to approved
+            rfq.status = "approved"
+            rfq.save(update_fields=["status", "updated_at"])
+
+            # Automatically ensure a Purchase Order exists in pending_approval for Manager Review
+            po, created = PurchaseOrder.objects.get_or_create(
+                rfq=rfq,
+                vendor=quotation.vendor,
+                defaults={
+                    "created_by": user,
+                    "total_amount": quotation.total_price,
+                    "status": "pending_approval"
+                }
+            )
+
+        return Response({
+            "detail": f"Quotation {quotation.id} selected as winner. RFQ {rfq.rfq_number} updated to APPROVED.",
+            "quotation_id": quotation.id,
+            "rfq_id": rfq.id,
+            "rfq_number": rfq.rfq_number,
+            "rfq_status": rfq.status
+        }, status=200)
+
+
+class PurchaseOrderListCreateView(generics.ListCreateAPIView):
+    serializer_class = PurchaseOrderSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    pagination_class = QuotationPagination
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.role == "vendor":
+            try:
+                vendor = user.vendor_profile
+            except Vendor.DoesNotExist:
+                return PurchaseOrder.objects.none()
+            # Vendors ONLY see approved/fulfilled/cancelled POs
+            queryset = PurchaseOrder.objects.filter(vendor=vendor, status__in=["approved", "fulfilled", "cancelled"]).select_related("rfq", "vendor", "created_by", "approved_by")
+        else:
+            queryset = PurchaseOrder.objects.all().select_related("rfq", "vendor", "created_by", "approved_by")
+
+        # Filters
+        status = self.request.query_params.get("status")
+        if status and status != "all":
+            queryset = queryset.filter(status=status)
+
+        rfq = self.request.query_params.get("rfq")
+        if rfq:
+            queryset = queryset.filter(rfq_id=rfq)
+
+        vendor_param = self.request.query_params.get("vendor")
+        if vendor_param:
+            queryset = queryset.filter(vendor_id=vendor_param)
+
+        search = self.request.query_params.get("search")
+        if search:
+            queryset = queryset.filter(
+                db_models.Q(po_number__icontains=search) |
+                db_models.Q(vendor__company_name__icontains=search) |
+                db_models.Q(rfq__title__icontains=search) |
+                db_models.Q(rfq__rfq_number__icontains=search) |
+                db_models.Q(notes__icontains=search)
+            )
+
+        return queryset.order_by("-created_at")
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        if user.role not in ["procurement_officer", "admin"]:
+            raise PermissionDenied("Only procurement officers or admins can generate Purchase Orders.")
+
+        quotation_id = self.request.data.get("quotation") or self.request.data.get("quotation_id")
+        rfq_id = self.request.data.get("rfq")
+        
+        # Verify quotation eligibility
+        if quotation_id:
+            try:
+                quotation = Quotation.objects.get(pk=quotation_id)
+            except (Quotation.DoesNotExist, ValueError):
+                raise drf_serializers.ValidationError({"quotation": "Selected quotation does not exist."})
+
+            if quotation.status != "accepted":
+                raise drf_serializers.ValidationError({"quotation": f"Cannot generate Purchase Order for quotation with status '{quotation.status}'. Only selected/accepted winning quotations are eligible."})
+
+            serializer.save(
+                created_by=user,
+                rfq=quotation.rfq,
+                vendor=quotation.vendor,
+                total_amount=quotation.total_price,
+                status="pending_approval"
+            )
+        elif rfq_id:
+            # Check if RFQ has an accepted winning quotation
+            try:
+                rfq = RFQ.objects.get(pk=rfq_id)
+            except (RFQ.DoesNotExist, ValueError):
+                raise drf_serializers.ValidationError({"rfq": "Selected RFQ does not exist."})
+
+            accepted_quotation = Quotation.objects.filter(rfq=rfq, status="accepted").first()
+            if not accepted_quotation:
+                raise drf_serializers.ValidationError({"rfq": "Purchase Order can only be generated for RFQs with a selected/winning quotation."})
+
+            serializer.save(
+                created_by=user,
+                rfq=rfq,
+                vendor=accepted_quotation.vendor,
+                total_amount=accepted_quotation.total_price,
+                status="pending_approval"
+            )
+        else:
+            # Directly supplied vendor & total_amount
+            vendor_id = self.request.data.get("vendor")
+            if not vendor_id:
+                raise drf_serializers.ValidationError({"detail": "Quotation or RFQ reference is required to generate a Purchase Order."})
+            
+            serializer.save(created_by=user, status="pending_approval")
+
+
+class PurchaseOrderDetailView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = PurchaseOrderSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.role == "vendor":
+            try:
+                vendor = user.vendor_profile
+            except Vendor.DoesNotExist:
+                return PurchaseOrder.objects.none()
+            return PurchaseOrder.objects.filter(vendor=vendor, status__in=["approved", "fulfilled", "cancelled"]).select_related("rfq", "vendor", "created_by", "approved_by")
+        else:
+            return PurchaseOrder.objects.all().select_related("rfq", "vendor", "created_by", "approved_by")
+
+
+class ApprovePurchaseOrderView(generics.GenericAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk, *args, **kwargs):
+        user = request.user
+        if user.role not in ["manager", "admin"]:
+            raise PermissionDenied("Only managers or admins can approve Purchase Orders.")
+
+        from django.shortcuts import get_object_or_404
+        from django.db import transaction
+        from django.utils import timezone
+
+        po = get_object_or_404(PurchaseOrder, pk=pk)
+
+        with transaction.atomic():
+            po.status = "approved"
+            po.approved_by = user
+            po.save(update_fields=["status", "approved_by", "updated_at"])
+
+            if po.rfq:
+                rfq = po.rfq
+                rfq.status = "approved"
+                rfq.save(update_fields=["status", "updated_at"])
+
+                # Mark selected quotation for this vendor/RFQ as accepted
+                winning_quote = Quotation.objects.filter(rfq=rfq, vendor=po.vendor).first()
+                if not winning_quote:
+                    winning_quote = Quotation.objects.filter(rfq=rfq, status="accepted").first()
+
+                if winning_quote:
+                    winning_quote.status = "accepted"
+                    if not winning_quote.submitted_at:
+                        winning_quote.submitted_at = timezone.now()
+                    winning_quote.save(update_fields=["status", "submitted_at", "updated_at"])
+
+                    # Mark all other quotations for this RFQ as rejected
+                    Quotation.objects.filter(rfq=rfq).exclude(id=winning_quote.id).update(
+                        status="rejected", updated_at=timezone.now()
+                    )
+
+        return Response({
+            "detail": f"Purchase Order {po.po_number} has been APPROVED.",
+            "po": PurchaseOrderSerializer(po).data
+        }, status=200)
+
+
+class RejectPurchaseOrderView(generics.GenericAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk, *args, **kwargs):
+        user = request.user
+        if user.role not in ["manager", "admin"]:
+            raise PermissionDenied("Only managers or admins can reject Purchase Orders.")
+
+        from django.shortcuts import get_object_or_404
+        from django.db import transaction
+        from django.utils import timezone
+
+        po = get_object_or_404(PurchaseOrder, pk=pk)
+
+        with transaction.atomic():
+            po.status = "rejected"
+            po.approved_by = user
+            po.save(update_fields=["status", "approved_by", "updated_at"])
+
+            if po.rfq:
+                rfq = po.rfq
+                # Mark RFQ as Needs Review / Rejected (returning to Procurement Officer)
+                rfq.status = "rejected"
+                rfq.save(update_fields=["status", "updated_at"])
+
+        return Response({
+            "detail": f"Purchase Order {po.po_number} has been REJECTED.",
+            "po": PurchaseOrderSerializer(po).data
+        }, status=200)
+
+
+# ── Invoice Module Endpoints ──────────────────────────────────────────────
+
+class InvoiceListCreateView(generics.ListCreateAPIView):
+    serializer_class = InvoiceSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    pagination_class = QuotationPagination
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.role == "vendor":
+            try:
+                vendor = user.vendor_profile
+            except Vendor.DoesNotExist:
+                return Invoice.objects.none()
+            queryset = Invoice.objects.filter(vendor=vendor).select_related("purchase_order", "vendor")
+        else:
+            queryset = Invoice.objects.all().select_related("purchase_order", "vendor")
+
+        status = self.request.query_params.get("status")
+        if status and status != "all":
+            if status in ["pending", "pending_payment"]:
+                queryset = queryset.filter(status__in=["pending", "pending_payment"])
+            else:
+                queryset = queryset.filter(status=status)
+
+        search = self.request.query_params.get("search")
+        if search:
+            queryset = queryset.filter(
+                db_models.Q(invoice_number__icontains=search) |
+                db_models.Q(purchase_order__po_number__icontains=search) |
+                db_models.Q(vendor__company_name__icontains=search) |
+                db_models.Q(notes__icontains=search)
+            )
+
+        return queryset.order_by("-created_at")
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        if user.role != "vendor":
+            po = serializer.validated_data.get("purchase_order")
+            vendor = po.vendor if po else None
+        else:
+            try:
+                vendor = user.vendor_profile
+            except Vendor.DoesNotExist:
+                raise drf_serializers.ValidationError({"detail": "Vendor profile not found."})
+
+        po = serializer.validated_data.get("purchase_order")
+        amount = serializer.validated_data.get("amount") or (po.total_amount if po else 0)
+
+        serializer.save(
+            vendor=vendor,
+            amount=amount,
+            status="pending"
+        )
+
+
+class InvoiceDetailView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = InvoiceSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.role == "vendor":
+            try:
+                vendor = user.vendor_profile
+            except Vendor.DoesNotExist:
+                return Invoice.objects.none()
+            return Invoice.objects.filter(vendor=vendor).select_related("purchase_order", "vendor")
+        else:
+            return Invoice.objects.all().select_related("purchase_order", "vendor")
+
+
+class VerifyInvoiceView(generics.GenericAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk, *args, **kwargs):
+        user = request.user
+        if user.role not in ["procurement_officer", "manager", "admin"]:
+            raise PermissionDenied("Only procurement officers, managers, or admins can verify invoices.")
+
+        from django.shortcuts import get_object_or_404
+        invoice = get_object_or_404(Invoice, pk=pk)
+
+        invoice.status = "verified"
+        invoice.save(update_fields=["status", "updated_at"])
+
+        return Response({
+            "detail": f"Invoice {invoice.invoice_number} has been VERIFIED.",
+            "invoice": InvoiceSerializer(invoice).data
+        }, status=200)
+
+
+class PayInvoiceView(generics.GenericAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk, *args, **kwargs):
+        user = request.user
+        if user.role not in ["procurement_officer", "manager", "admin"]:
+            raise PermissionDenied("Only procurement officers, managers, or admins can mark invoices as paid.")
+
+        from django.shortcuts import get_object_or_404
+        invoice = get_object_or_404(Invoice, pk=pk)
+
+        invoice.status = "paid"
+        invoice.save(update_fields=["status", "updated_at"])
+
+        return Response({
+            "detail": f"Invoice {invoice.invoice_number} has been marked as PAID.",
+            "invoice": InvoiceSerializer(invoice).data
+        }, status=200)
+
+
+class InvoiceStatsView(generics.GenericAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, *args, **kwargs):
+        user = request.user
+        if user.role == "vendor":
+            try:
+                vendor = user.vendor_profile
+            except Vendor.DoesNotExist:
+                return Response({"totalCount": 0, "pendingCount": 0, "verifiedCount": 0, "paidCount": 0, "totalAmount": 0})
+            qs = Invoice.objects.filter(vendor=vendor)
+        else:
+            qs = Invoice.objects.all()
+
+        total_count = qs.count()
+        pending_count = qs.filter(status__in=["pending", "pending_payment", "draft"]).count()
+        verified_count = qs.filter(status="verified").count()
+        paid_count = qs.filter(status="paid").count()
+        total_amount = sum(inv.amount for inv in qs.exclude(status="cancelled"))
+
+        return Response({
+            "totalCount": total_count,
+            "pendingCount": pending_count,
+            "verifiedCount": verified_count,
+            "paidCount": paid_count,
+            "totalAmount": float(total_amount),
+        })

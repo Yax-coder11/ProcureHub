@@ -43,15 +43,27 @@ export function QuotationDetails({ quotation }: QuotationDetailsProps) {
             <Calendar className="h-4 w-4 mr-1.5 text-slate-400" />
             Valid Until: <span className="font-semibold text-slate-700 ml-1">{quotation.validityDate}</span>
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            className="text-xs font-semibold gap-1"
-            onClick={() => quotationService.downloadPDF(quotation)}
-          >
-            <Download className="h-3.5 w-3.5" />
-            Download PDF
-          </Button>
+          {quotation.pdfAttachmentUrl ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-xs font-semibold gap-1"
+              onClick={() => window.open(quotation.pdfAttachmentUrl, '_blank')}
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download Attachment
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-xs font-semibold gap-1"
+              onClick={() => quotationService.downloadPDF(quotation)}
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download PDF
+            </Button>
+          )}
         </div>
       </div>
 
@@ -85,8 +97,12 @@ export function QuotationDetails({ quotation }: QuotationDetailsProps) {
               <span className="font-semibold text-slate-800">{quotation.submittedDate || 'Not Submitted'}</span>
             </div>
             <div className="flex items-center">
-              <span className="w-24 text-slate-400 font-medium">Quotation Validity:</span>
-              <span className="text-slate-700 font-medium">Fixed pricing guaranteed</span>
+              <span className="w-24 text-slate-400 font-medium">Delivery Time:</span>
+              <span className="font-semibold text-slate-850">{quotation.deliveryTime || '—'}</span>
+            </div>
+            <div className="flex items-center">
+              <span className="w-24 text-slate-400 font-medium">Warranty:</span>
+              <span className="font-semibold text-slate-855">{quotation.warranty || '—'}</span>
             </div>
           </div>
         </div>
