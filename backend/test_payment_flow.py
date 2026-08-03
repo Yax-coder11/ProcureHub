@@ -15,16 +15,19 @@ v_user = User.objects.filter(role='vendor').first()
 vendor = Vendor.objects.filter(user=v_user).first()
 p_user = User.objects.filter(role='procurement_officer').first()
 
-# Create or fetch an approved PO
-approved_po = PurchaseOrder.objects.filter(status='approved', vendor=vendor).first()
+approved_po = PurchaseOrder.objects.filter(vendor=vendor).first()
 if not approved_po:
     approved_po = PurchaseOrder.objects.create(
         vendor=vendor,
         created_by=p_user,
-        po_number='PO-2026-8888',
         total_amount=100000.00,
-        status='approved'
+        status='accepted',
+        delivery_status='delivered'
     )
+else:
+    approved_po.status = 'accepted'
+    approved_po.delivery_status = 'delivered'
+    approved_po.save()
 
 # Create an Invoice for testing
 invoice = Invoice.objects.create(

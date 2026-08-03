@@ -15,6 +15,10 @@ from .views import (
     ApprovePurchaseOrderView,
     RejectPurchaseOrderView,
     ResubmitPurchaseOrderView,
+    VendorAcceptPurchaseOrderView,
+    VendorRejectPurchaseOrderView,
+    VendorUpdateDeliveryStatusView,
+    EligiblePOsForInvoiceView,
     InvoiceListCreateView,
     InvoiceDetailView,
     VerifyInvoiceView,
@@ -23,6 +27,9 @@ from .views import (
     PaymentListCreateView,
     PaymentDetailView,
     PaymentStatsView,
+    ReportsAnalyticsView,
+    ReportsDataView,
+    ReportsExportView,
 )
 
 urlpatterns = [
@@ -51,9 +58,13 @@ urlpatterns = [
     path("purchase-orders/<int:pk>/approve/", ApprovePurchaseOrderView.as_view(), name="po-approve"),
     path("purchase-orders/<int:pk>/reject/", RejectPurchaseOrderView.as_view(), name="po-reject"),
     path("purchase-orders/<int:pk>/resubmit/", ResubmitPurchaseOrderView.as_view(), name="po-resubmit"),
+    path("purchase-orders/<int:pk>/vendor-accept/", VendorAcceptPurchaseOrderView.as_view(), name="po-vendor-accept"),
+    path("purchase-orders/<int:pk>/vendor-reject/", VendorRejectPurchaseOrderView.as_view(), name="po-vendor-reject"),
+    path("purchase-orders/<int:pk>/delivery-status/", VendorUpdateDeliveryStatusView.as_view(), name="po-delivery-status"),
 
     # ── Invoice module ────────────────────────────────────────────────────
     path("invoices/stats/", InvoiceStatsView.as_view(), name="invoice-stats"),
+    path("invoices/eligible-pos/", EligiblePOsForInvoiceView.as_view(), name="invoice-eligible-pos"),
     path("invoices/", InvoiceListCreateView.as_view(), name="invoice-list"),
     path("invoices/<int:pk>/", InvoiceDetailView.as_view(), name="invoice-detail"),
     path("invoices/<int:pk>/verify/", VerifyInvoiceView.as_view(), name="invoice-verify"),
@@ -63,4 +74,9 @@ urlpatterns = [
     path("payments/stats/", PaymentStatsView.as_view(), name="payment-stats"),
     path("payments/", PaymentListCreateView.as_view(), name="payment-list"),
     path("payments/<int:pk>/", PaymentDetailView.as_view(), name="payment-detail"),
+
+    # ── Reports & Analytics module (Pandas Engine) ────────────────────────
+    path("reports/analytics/", ReportsAnalyticsView.as_view(), name="reports-analytics"),
+    path("reports/data/", ReportsDataView.as_view(), name="reports-data"),
+    path("reports/export/", ReportsExportView.as_view(), name="reports-export"),
 ]

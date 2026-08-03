@@ -4,11 +4,16 @@ export type PurchaseOrderStatus =
   | 'draft'
   | 'pending_approval'
   | 'approved'
+  | 'accepted'
+  | 'vendor_rejected'
+  | 'closed'
   | 'sent'
   | 'partially_delivered'
   | 'delivered'
   | 'cancelled'
   | 'rejected';
+
+export type DeliveryStatus = 'pending' | 'shipped' | 'delivered';
 
 export type PurchaseOrderPaymentStatus = 'paid' | 'unpaid' | 'partially_paid';
 
@@ -56,6 +61,7 @@ export interface PurchaseOrder {
   expectedDeliveryDate: string; // YYYY-MM-DD
   priority: PurchaseOrderPriority;
   status: PurchaseOrderStatus;
+  delivery_status?: DeliveryStatus;
   paymentStatus: PurchaseOrderPaymentStatus;
   lineItems: PurchaseOrderLineItem[];
   subtotal: number;

@@ -21,16 +21,19 @@ p_user = User.objects.filter(role='procurement_officer').first()
 if not p_user:
     p_user = User.objects.create_user(username='testofficer', password='Password123!', role='procurement_officer')
 
-# Ensure we have an Approved PO for vendor
-approved_po = PurchaseOrder.objects.filter(status='approved', vendor=vendor).first()
+approved_po = PurchaseOrder.objects.filter(vendor=vendor).first()
 if not approved_po:
     approved_po = PurchaseOrder.objects.create(
         vendor=vendor,
         created_by=p_user,
-        po_number='PO-2026-9999',
         total_amount=15000.00,
-        status='approved'
+        status='accepted',
+        delivery_status='delivered'
     )
+else:
+    approved_po.status = 'accepted'
+    approved_po.delivery_status = 'delivered'
+    approved_po.save()
 
 print(f"Approved PO: {approved_po.po_number} (ID: {approved_po.id}, Vendor: {approved_po.vendor.id})")
 

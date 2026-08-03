@@ -22,6 +22,10 @@ interface PurchaseOrderDrawerProps {
   onClose: () => void;
   purchaseOrder: PurchaseOrder | null;
   onDownloadPDF?: (po: PurchaseOrder) => void;
+  onVendorAccept?: (po: PurchaseOrder) => void;
+  onVendorReject?: (po: PurchaseOrder) => void;
+  onUpdateDeliveryStatus?: (po: PurchaseOrder, status: 'pending' | 'shipped' | 'delivered') => void;
+  onGenerateInvoice?: (po: PurchaseOrder) => void;
 }
 
 export function PurchaseOrderDrawer({
@@ -29,6 +33,10 @@ export function PurchaseOrderDrawer({
   onClose,
   purchaseOrder,
   onDownloadPDF,
+  onVendorAccept,
+  onVendorReject,
+  onUpdateDeliveryStatus,
+  onGenerateInvoice,
 }: PurchaseOrderDrawerProps) {
   if (!purchaseOrder) return null;
 
@@ -46,15 +54,18 @@ export function PurchaseOrderDrawer({
       case 'pending_approval':
         return 'warning';
       case 'approved':
+      case 'accepted':
         return 'success';
       case 'sent':
         return 'info';
       case 'partially_delivered':
         return 'warning';
       case 'delivered':
+      case 'closed':
         return 'success';
       case 'cancelled':
       case 'rejected':
+      case 'vendor_rejected':
         return 'danger';
       default:
         return 'default';
@@ -84,11 +95,66 @@ export function PurchaseOrderDrawer({
       description="Details of raised procurement order"
       size="lg"
       footer={
-        <div className="flex justify-between w-full">
+        <div className="flex flex-wrap justify-between items-center w-full gap-2">
           <Button variant="outline" size="sm" onClick={onClose} className="dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800">
             Close
           </Button>
-          <div className="flex space-x-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {purchaseOrder.status === 'approved' && onVendorAccept && (
+              <Button
+                variant="primary"
+                size="sm"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                onClick={() => onVendorAccept(purchaseOrder)}
+              >
+                Accept Purchase Order
+              </Button>
+            )}
+            {purchaseOrder.status === 'approved' && onVendorReject && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/20"
+                onClick={() => onVendorReject(purchaseOrder)}
+              >
+                Reject PO
+              </Button>
+            )}
+            {purchaseOrder.status === 'accepted' && purchaseOrder.delivery_status !== 'delivered' && onUpdateDeliveryStatus && (
+              <>
+                {purchaseOrder.delivery_status !== 'shipped' && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="text-indigo-600 border-indigo-200 hover:bg-indigo-50 dark:text-indigo-400 dark:border-indigo-900"
+                    onClick={() => onUpdateDeliveryStatus(purchaseOrder, 'shipped')}
+                  >
+                    <Truck className="h-4 w-4 mr-1.5" />
+                    Mark Shipped
+                  </Button>
+                )}
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="bg-teal-600 hover:bg-teal-700 text-white"
+                  onClick={() => onUpdateDeliveryStatus(purchaseOrder, 'delivered')}
+                >
+                  <Truck className="h-4 w-4 mr-1.5" />
+                  Mark Delivered
+                </Button>
+              </>
+            )}
+            {purchaseOrder.status === 'accepted' && purchaseOrder.delivery_status === 'delivered' && onGenerateInvoice && (
+              <Button
+                variant="primary"
+                size="sm"
+                className="bg-brand-600 hover:bg-brand-700 text-white font-semibold"
+                onClick={() => onGenerateInvoice(purchaseOrder)}
+              >
+                <FileText className="h-4 w-4 mr-1.5" />
+                Generate Invoice
+              </Button>
+            )}
             {onDownloadPDF && (
               <Button
                 variant="outline"
@@ -113,6 +179,14 @@ export function PurchaseOrderDrawer({
               <Badge variant={getStatusBadgeVariant(purchaseOrder.status)} className="capitalize">
                 {purchaseOrder.status.replace('_', ' ')}
               </Badge>
+              {purchaseOrder.delivery_status && (
+                <>
+                  <span className="text-sm font-semibold text-slate-500 dark:text-slate-400 ml-2">Delivery</span>
+                  <Badge variant={purchaseOrder.delivery_status === 'delivered' ? 'success' : purchaseOrder.delivery_status === 'shipped' ? 'info' : 'warning'} className="capitalize">
+                    {purchaseOrder.delivery_status}
+                  </Badge>
+                </>
+              )}
               <span className="text-sm font-semibold text-slate-500 dark:text-slate-400 ml-2">Priority</span>
               <Badge variant={getPriorityBadgeVariant(purchaseOrder.priority)} className="capitalize">
                 {purchaseOrder.priority}

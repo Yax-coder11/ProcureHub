@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Download, RefreshCw, Sun, Moon } from 'lucide-react'
 import { purchaseOrderService } from '../../services/purchaseOrderService'
@@ -13,6 +14,7 @@ import { PurchaseOrderForm } from '../../components/purchase-orders/PurchaseOrde
 import { Button } from '../../components/ui/button'
 
 export default function PurchaseOrdersPage() {
+  const navigate = useNavigate()
   const { toast } = useToast()
   const queryClient = useQueryClient()
 
@@ -186,6 +188,97 @@ export default function PurchaseOrdersPage() {
       })
     },
   })
+
+  // 7. Vendor Accept Mutation
+  const acceptMutation = useMutation({
+    mutationFn: (id) => purchaseOrderService.vendorAcceptPO(id),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['purchaseOrders'] })
+      queryClient.invalidateQueries({ queryKey: ['poStats'] })
+      toast({
+        title: 'Purchase Order Accepted',
+        description: `You have accepted PO ${data.poNumber}. You can now manage delivery.`,
+        variant: 'success',
+      })
+      if (viewingPO && (viewingPO.id === data.id || viewingPO.rawId === data.rawId)) {
+        setViewingPO(data)
+      }
+    },
+    onError: (err) => {
+      toast({
+        title: 'Accept Failed',
+        description: err?.response?.data?.detail || err.message || 'Failed to accept PO.',
+        variant: 'destructive',
+      })
+    },
+  })
+
+  // 8. Vendor Reject Mutation
+  const rejectMutation = useMutation({
+    mutationFn: ({ id, reason }) => purchaseOrderService.vendorRejectPO(id, reason),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['purchaseOrders'] })
+      queryClient.invalidateQueries({ queryKey: ['poStats'] })
+      toast({
+        title: 'Purchase Order Rejected',
+        description: `You rejected PO ${data.poNumber}.`,
+        variant: 'success',
+      })
+      if (viewingPO && (viewingPO.id === data.id || viewingPO.rawId === data.rawId)) {
+        setViewingPO(data)
+      }
+    },
+    onError: (err) => {
+      toast({
+        title: 'Reject Failed',
+        description: err?.response?.data?.detail || err.message || 'Failed to reject PO.',
+        variant: 'destructive',
+      })
+    },
+  })
+
+  // 9. Delivery Status Mutation
+  const deliveryStatusMutation = useMutation({
+    mutationFn: ({ id, status }) => purchaseOrderService.updateDeliveryStatus(id, status),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['purchaseOrders'] })
+      queryClient.invalidateQueries({ queryKey: ['poStats'] })
+      toast({
+        title: 'Delivery Status Updated',
+        description: `PO ${data.poNumber} delivery status updated to '${data.delivery_status}'.`,
+        variant: 'success',
+      })
+      if (viewingPO && (viewingPO.id === data.id || viewingPO.rawId === data.rawId)) {
+        setViewingPO(data)
+      }
+    },
+    onError: (err) => {
+      toast({
+        title: 'Update Failed',
+        description: err?.response?.data?.detail || err.message || 'Failed to update delivery status.',
+        variant: 'destructive',
+      })
+    },
+  })
+
+  const handleVendorAccept = (po) => {
+    acceptMutation.mutate(po.rawId || po.id)
+  }
+
+  const handleVendorReject = (po) => {
+    const reason = window.prompt('Please provide a reason for rejecting this Purchase Order:')
+    if (reason !== null) {
+      rejectMutation.mutate({ id: po.rawId || po.id, reason })
+    }
+  }
+
+  const handleUpdateDeliveryStatus = (po, status) => {
+    deliveryStatusMutation.mutate({ id: po.rawId || po.id, status })
+  }
+
+  const handleGenerateInvoice = (po) => {
+    navigate(`/vendor/invoices?po=${po.rawId || po.id}`)
+  }
 
   // --- Handlers ---
 
@@ -443,6 +536,10 @@ export default function PurchaseOrdersPage() {
         onTrackDelivery={handleTrackDelivery}
         onDownloadPDF={handleDownloadPDF}
         onPrint={handlePrint}
+        onVendorAccept={handleVendorAccept}
+        onVendorReject={handleVendorReject}
+        onUpdateDeliveryStatus={handleUpdateDeliveryStatus}
+        onGenerateInvoice={handleGenerateInvoice}
         selectedRows={selectedRows}
         setSelectedRows={setSelectedRows}
         onBulkAction={handleBulkAction}
@@ -457,6 +554,10 @@ export default function PurchaseOrdersPage() {
         }}
         purchaseOrder={viewingPO}
         onDownloadPDF={handleDownloadPDF}
+        onVendorAccept={handleVendorAccept}
+        onVendorReject={handleVendorReject}
+        onUpdateDeliveryStatus={handleUpdateDeliveryStatus}
+        onGenerateInvoice={handleGenerateInvoice}
       />
 
       {/* Create/Edit PO Form Dialog */}

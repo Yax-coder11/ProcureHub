@@ -115,7 +115,6 @@ function SignupPage() {
               <option value="vendor">Vendor</option>
               <option value="manager">Manager</option>
               <option value="procurement_officer">Procurement Officer</option>
-              <option value="admin">Admin</option>
             </select>
           </div>
           <div className="col-12">

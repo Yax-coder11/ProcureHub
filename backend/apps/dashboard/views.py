@@ -90,10 +90,49 @@ QUICK_ACTIONS_CONFIG = {
 }
 
 
+def _build_charts_data(user):
+    from django.db import models as db_models
+    
+    # 1. RFQ Status distribution
+    rfq_counts = RFQ.objects.values("status").annotate(count=db_models.Count("id"))
+    rfq_status_dict = {item["status"]: item["count"] for item in rfq_counts}
+
+    # 2. Purchase Order Status distribution
+    po_counts = PurchaseOrder.objects.values("status").annotate(count=db_models.Count("id"))
+    po_status_dict = {item["status"]: item["count"] for item in po_counts}
+
+    # 3. Invoice Status distribution
+    inv_counts = Invoice.objects.values("status").annotate(count=db_models.Count("id"))
+    inv_status_dict = {item["status"]: item["count"] for item in inv_counts}
+
+    # 4. Payment Status distribution
+    pay_counts = Payment.objects.values("payment_method").annotate(count=db_models.Count("id"))
+    pay_status_dict = {item["payment_method"]: item["count"] for item in pay_counts}
+    pay_status_dict["completed"] = Payment.objects.filter(status="completed").count()
+
+    # 5 & 6. Monthly Spending & Vendor Performance from Pandas Engine
+    try:
+        from .reports import get_monthly_spending_df, get_top_vendors_df
+        monthly_spending_records = get_monthly_spending_df().to_dict(orient="records")
+        top_vendors_records = get_top_vendors_df(5).to_dict(orient="records")
+    except Exception:
+        monthly_spending_records = []
+        top_vendors_records = []
+
+    return {
+        "rfq_status": rfq_status_dict,
+        "po_status": po_status_dict,
+        "invoice_status": inv_status_dict,
+        "payment_status": pay_status_dict,
+        "monthly_spending": monthly_spending_records,
+        "vendor_performance": top_vendors_records,
+    }
+
+
 class DashboardView(APIView):
     """
     Single unified dashboard endpoint.
-    Returns sidebar config, stats, activities and quick actions
+    Returns sidebar config, stats, activities, quick actions, and charts
     for the authenticated user's role — everything in one request.
     """
 
@@ -105,6 +144,7 @@ class DashboardView(APIView):
 
         builder = _ROLE_BUILDERS.get(role, _noop)
         stats, activities = builder(user)
+        charts = _build_charts_data(user)
 
         return Response({
             "role": role,
@@ -112,6 +152,7 @@ class DashboardView(APIView):
             "quick_actions": QUICK_ACTIONS_CONFIG.get(role, []),
             "stats": stats,
             "activities": activities,
+            "charts": charts,
         })
 
 
@@ -987,8 +1028,8 @@ class PurchaseOrderListCreateView(generics.ListCreateAPIView):
                 vendor = user.vendor_profile
             except Vendor.DoesNotExist:
                 return PurchaseOrder.objects.none()
-            # Vendors ONLY see approved/fulfilled/cancelled POs
-            queryset = PurchaseOrder.objects.filter(vendor=vendor, status__in=["approved", "fulfilled", "cancelled"]).select_related("rfq", "vendor", "created_by", "approved_by")
+            # Vendors ONLY see POs assigned to them (excluding unapproved drafts / pending_approval)
+            queryset = PurchaseOrder.objects.filter(vendor=vendor).exclude(status__in=["draft", "pending_approval"]).select_related("rfq", "vendor", "created_by", "approved_by")
         else:
             queryset = PurchaseOrder.objects.all().select_related("rfq", "vendor", "created_by", "approved_by")
 
@@ -1080,9 +1121,119 @@ class PurchaseOrderDetailView(generics.RetrieveUpdateDestroyAPIView):
                 vendor = user.vendor_profile
             except Vendor.DoesNotExist:
                 return PurchaseOrder.objects.none()
-            return PurchaseOrder.objects.filter(vendor=vendor, status__in=["approved", "fulfilled", "cancelled"]).select_related("rfq", "vendor", "created_by", "approved_by")
+            return PurchaseOrder.objects.filter(vendor=vendor).exclude(status__in=["draft", "pending_approval"]).select_related("rfq", "vendor", "created_by", "approved_by")
         else:
             return PurchaseOrder.objects.all().select_related("rfq", "vendor", "created_by", "approved_by")
+
+
+class VendorAcceptPurchaseOrderView(generics.GenericAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk, *args, **kwargs):
+        user = request.user
+        if user.role != "vendor":
+            raise PermissionDenied("Only vendors can accept Purchase Orders.")
+
+        from django.shortcuts import get_object_or_404
+        try:
+            vendor = user.vendor_profile
+        except Vendor.DoesNotExist:
+            raise PermissionDenied("Vendor profile not found.")
+
+        po = get_object_or_404(PurchaseOrder, pk=pk, vendor=vendor)
+
+        if po.status != "approved":
+            return Response(
+                {"detail": f"Only approved Purchase Orders can be accepted. Current status: '{po.status}'."},
+                status=400,
+            )
+
+        po.status = "accepted"
+        po.delivery_status = "pending"
+        po.save(update_fields=["status", "delivery_status", "updated_at"])
+
+        return Response({
+            "detail": f"Purchase Order {po.po_number} has been ACCEPTED by vendor.",
+            "po": PurchaseOrderSerializer(po).data,
+        }, status=200)
+
+
+class VendorRejectPurchaseOrderView(generics.GenericAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk, *args, **kwargs):
+        user = request.user
+        if user.role != "vendor":
+            raise PermissionDenied("Only vendors can reject Purchase Orders.")
+
+        from django.shortcuts import get_object_or_404
+        try:
+            vendor = user.vendor_profile
+        except Vendor.DoesNotExist:
+            raise PermissionDenied("Vendor profile not found.")
+
+        po = get_object_or_404(PurchaseOrder, pk=pk, vendor=vendor)
+
+        if po.status != "approved":
+            return Response(
+                {"detail": f"Only approved Purchase Orders can be rejected. Current status: '{po.status}'."},
+                status=400,
+            )
+
+        rejection_reason = request.data.get("rejection_reason", "").strip()
+        po.status = "vendor_rejected"
+        po.rejection_reason = rejection_reason
+        po.save(update_fields=["status", "rejection_reason", "updated_at"])
+
+        return Response({
+            "detail": f"Purchase Order {po.po_number} has been REJECTED by vendor.",
+            "po": PurchaseOrderSerializer(po).data,
+        }, status=200)
+
+
+class VendorUpdateDeliveryStatusView(generics.GenericAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk, *args, **kwargs):
+        user = request.user
+        if user.role != "vendor":
+            raise PermissionDenied("Only vendors can update delivery status.")
+
+        from django.shortcuts import get_object_or_404
+        try:
+            vendor = user.vendor_profile
+        except Vendor.DoesNotExist:
+            raise PermissionDenied("Vendor profile not found.")
+
+        po = get_object_or_404(PurchaseOrder, pk=pk, vendor=vendor)
+
+        if po.status != "accepted":
+            return Response(
+                {"detail": f"Delivery status can only be updated for accepted Purchase Orders. Current PO status: '{po.status}'."},
+                status=400,
+            )
+
+        new_delivery_status = request.data.get("delivery_status")
+        valid_statuses = ["pending", "shipped", "delivered"]
+        if new_delivery_status not in valid_statuses:
+            return Response(
+                {"detail": f"Invalid delivery_status '{new_delivery_status}'. Allowed choices: {valid_statuses}."},
+                status=400,
+            )
+
+        if po.delivery_status == "delivered" and new_delivery_status != "delivered":
+            return Response(
+                {"detail": "Cannot change delivery status once marked as delivered."},
+                status=400,
+            )
+
+        po.delivery_status = new_delivery_status
+        po.save(update_fields=["delivery_status", "updated_at"])
+
+        return Response({
+            "detail": f"Purchase Order {po.po_number} delivery status updated to '{new_delivery_status}'.",
+            "po": PurchaseOrderSerializer(po).data,
+        }, status=200)
 
 
 class ApprovePurchaseOrderView(generics.GenericAPIView):
@@ -1161,9 +1312,6 @@ class RejectPurchaseOrderView(generics.GenericAPIView):
             po.status = "rejected"
             po.approved_by = user
             po.rejection_reason = rejection_reason
-            # Preserve the PO's rfq link — do NOT change RFQ or quotation status.
-            # The quotation winner is already selected. Only this PO needs to be
-            # fixed and resubmitted by the Procurement Officer.
             po.save(update_fields=["status", "approved_by", "rejection_reason", "updated_at"])
 
         return Response({
@@ -1173,11 +1321,6 @@ class RejectPurchaseOrderView(generics.GenericAPIView):
 
 
 class ResubmitPurchaseOrderView(generics.GenericAPIView):
-    """
-    Allows a Procurement Officer to update notes/amount on a rejected PO
-    and resubmit it for Manager approval without touching RFQ / quotation data.
-    PATCH /dashboard/purchase-orders/<pk>/resubmit/
-    """
     permission_classes = [permissions.IsAuthenticated]
 
     def patch(self, request, pk, *args, **kwargs):
@@ -1189,24 +1332,21 @@ class ResubmitPurchaseOrderView(generics.GenericAPIView):
 
         po = get_object_or_404(PurchaseOrder, pk=pk)
 
-        # Only rejected POs may be edited and resubmitted
         if po.status != "rejected":
             return Response(
                 {"detail": f"Only rejected Purchase Orders can be resubmitted. Current status: {po.status}."},
                 status=400,
             )
 
-        # Officers may only resubmit their own POs
         if user.role == "procurement_officer" and po.created_by != user:
             raise PermissionDenied("You can only resubmit Purchase Orders you created.")
 
-        # Allow updating notes and, optionally, total_amount
         notes = request.data.get("notes")
         total_amount = request.data.get("total_amount")
 
         update_fields = ["status", "rejection_reason", "updated_at"]
         po.status = "pending_approval"
-        po.rejection_reason = ""   # clear the rejection remark on resubmit
+        po.rejection_reason = ""
 
         if notes is not None:
             po.notes = notes
@@ -1229,6 +1369,35 @@ class ResubmitPurchaseOrderView(generics.GenericAPIView):
 
 # ── Invoice Module Endpoints ──────────────────────────────────────────────
 
+class EligiblePOsForInvoiceView(generics.GenericAPIView):
+    """
+    Returns Purchase Orders eligible for Invoice generation by Vendor:
+      - PO status == 'accepted'
+      - PO delivery_status == 'delivered'
+      - Vendor owns the PO
+      - No active (non-cancelled) invoice already exists for this PO
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, *args, **kwargs):
+        user = request.user
+        if user.role == "vendor":
+            try:
+                vendor = user.vendor_profile
+            except Vendor.DoesNotExist:
+                return Response([])
+            qs = PurchaseOrder.objects.filter(vendor=vendor, status="accepted", delivery_status="delivered")
+        else:
+            qs = PurchaseOrder.objects.filter(status="accepted", delivery_status="delivered")
+
+        # Exclude POs that already have active (non-cancelled) invoices
+        active_invoiced_po_ids = Invoice.objects.exclude(status="cancelled").values_list("purchase_order_id", flat=True)
+        qs = qs.exclude(id__in=active_invoiced_po_ids).select_related("rfq", "vendor", "created_by")
+
+        data = PurchaseOrderSerializer(qs, many=True).data
+        return Response(data)
+
+
 class InvoiceListCreateView(generics.ListCreateAPIView):
     serializer_class = InvoiceSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -1247,8 +1416,8 @@ class InvoiceListCreateView(generics.ListCreateAPIView):
 
         status = self.request.query_params.get("status")
         if status and status != "all":
-            if status in ["pending", "pending_payment"]:
-                queryset = queryset.filter(status__in=["pending", "pending_payment"])
+            if status in ["pending", "submitted", "pending_payment"]:
+                queryset = queryset.filter(status__in=["pending", "submitted", "pending_payment"])
             else:
                 queryset = queryset.filter(status=status)
 
@@ -1265,22 +1434,27 @@ class InvoiceListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         user = self.request.user
-        if user.role != "vendor":
-            po = serializer.validated_data.get("purchase_order")
-            vendor = po.vendor if po else None
-        else:
+        if user.role == "vendor":
             try:
                 vendor = user.vendor_profile
             except Vendor.DoesNotExist:
                 raise drf_serializers.ValidationError({"detail": "Vendor profile not found."})
+            po = serializer.validated_data.get("purchase_order")
+            if po and po.vendor != vendor:
+                raise PermissionDenied("You can only generate invoices for Purchase Orders assigned to you.")
+        else:
+            po = serializer.validated_data.get("purchase_order")
+            vendor = po.vendor if po else None
 
         po = serializer.validated_data.get("purchase_order")
         amount = serializer.validated_data.get("amount") or (po.total_amount if po else 0)
 
+        initial_status = "submitted" if user.role == "vendor" else "pending"
+
         serializer.save(
             vendor=vendor,
             amount=amount,
-            status="pending"
+            status=initial_status
         )
 
 
@@ -1334,6 +1508,11 @@ class PayInvoiceView(generics.GenericAPIView):
         invoice.status = "paid"
         invoice.save(update_fields=["status", "updated_at"])
 
+        if invoice.purchase_order:
+            po = invoice.purchase_order
+            po.status = "closed"
+            po.save(update_fields=["status", "updated_at"])
+
         return Response({
             "detail": f"Invoice {invoice.invoice_number} has been marked as PAID.",
             "invoice": InvoiceSerializer(invoice).data
@@ -1355,7 +1534,7 @@ class InvoiceStatsView(generics.GenericAPIView):
             qs = Invoice.objects.all()
 
         total_count = qs.count()
-        pending_count = qs.filter(status__in=["pending", "pending_payment", "draft"]).count()
+        pending_count = qs.filter(status__in=["submitted", "pending", "pending_payment", "draft"]).count()
         verified_count = qs.filter(status="verified").count()
         paid_count = qs.filter(status="paid").count()
         total_amount = sum(inv.amount for inv in qs.exclude(status="cancelled"))
@@ -1467,3 +1646,88 @@ class PaymentStatsView(generics.GenericAPIView):
             "partiallyPaidInvoicesCount": partially_paid_invoices_count,
             "paidInvoicesCount": paid_invoices_count,
         })
+
+
+# ── Reports & Analytics Endpoints (Pandas Engine) ───────────────────────────
+
+from .reports import (
+    generate_analytics_summary,
+    get_vendor_performance_df,
+    get_rfq_report_df,
+    get_quotation_report_df,
+    get_po_report_df,
+    get_invoice_report_df,
+    get_payment_report_df,
+    get_monthly_spending_df,
+    get_top_vendors_df,
+    export_report_to_response,
+)
+
+class ReportsAnalyticsView(generics.GenericAPIView):
+    """
+    Returns aggregated JSON summary calculated using Pandas DataFrames for dashboard charts.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, *args, **kwargs):
+        summary = generate_analytics_summary()
+        return Response(summary)
+
+
+class ReportsDataView(generics.GenericAPIView):
+    """
+    Returns tabular data for specific report type calculated via Pandas.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, *args, **kwargs):
+        report_type = request.query_params.get("type", "vendor-performance")
+        
+        generators = {
+            'vendor-performance': get_vendor_performance_df,
+            'rfq': get_rfq_report_df,
+            'quotation': get_quotation_report_df,
+            'purchase-order': get_po_report_df,
+            'invoice': get_invoice_report_df,
+            'payment': get_payment_report_df,
+            'monthly-spending': get_monthly_spending_df,
+            'top-vendors': get_top_vendors_df,
+        }
+
+        func = generators.get(report_type, get_vendor_performance_df)
+        df = func()
+
+        rows = df.to_dict(orient='records')
+        return Response({
+            "report_type": report_type,
+            "total_records": len(rows),
+            "columns": list(df.columns),
+            "rows": rows,
+        })
+
+
+from rest_framework.renderers import BaseRenderer
+
+class BinaryFileRenderer(BaseRenderer):
+    media_type = '*/*'
+    format = '*/*'
+
+    def render(self, data, accepted_media_type=None, renderer_context=None):
+        return data
+
+
+class ReportsExportView(APIView):
+    """
+    Exports Pandas report data as downloadable Excel (.xlsx) or CSV (.csv).
+    """
+    permission_classes = [permissions.IsAuthenticated]
+    renderer_classes = [BinaryFileRenderer]
+
+    def perform_content_negotiation(self, request, force=False):
+        return (BinaryFileRenderer(), BinaryFileRenderer.media_type)
+
+    def get(self, request, *args, **kwargs):
+        report_type = request.query_params.get("type", "vendor-performance")
+        file_format = request.query_params.get("format", request.query_params.get("file_format", "excel")).lower()
+
+        return export_report_to_response(report_type=report_type, file_format=file_format)

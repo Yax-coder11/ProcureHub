@@ -26,6 +26,7 @@ function mapBackendPO(po: any): PurchaseOrder {
     grandTotal: Number(po.total_amount || 0),
     priority: 'medium',
     status: po.status || 'pending_approval',
+    delivery_status: po.delivery_status || 'pending',
     paymentStatus: 'unpaid',
     notes: po.notes || '',
     rejection_reason: po.rejection_reason || '',
@@ -386,6 +387,49 @@ export const purchaseOrderService = {
       }
     }
     const response = await apiClient.patch(`/dashboard/purchase-orders/${numericId}/resubmit/`, updates);
+    return mapBackendPO(response.data.po || response.data);
+  },
+
+  async vendorAcceptPO(id: string | number): Promise<PurchaseOrder> {
+    let numericId = id;
+    if (typeof id === 'string') {
+      if (id.startsWith('PO-2026-')) {
+        numericId = id.replace('PO-2026-', '').replace(/^0+/, '');
+      } else if (id.startsWith('PO-')) {
+        numericId = id.replace('PO-', '').replace(/^0+/, '');
+      }
+    }
+    const response = await apiClient.post(`/dashboard/purchase-orders/${numericId}/vendor-accept/`);
+    return mapBackendPO(response.data.po || response.data);
+  },
+
+  async vendorRejectPO(id: string | number, rejectionReason?: string): Promise<PurchaseOrder> {
+    let numericId = id;
+    if (typeof id === 'string') {
+      if (id.startsWith('PO-2026-')) {
+        numericId = id.replace('PO-2026-', '').replace(/^0+/, '');
+      } else if (id.startsWith('PO-')) {
+        numericId = id.replace('PO-', '').replace(/^0+/, '');
+      }
+    }
+    const response = await apiClient.post(`/dashboard/purchase-orders/${numericId}/vendor-reject/`, {
+      rejection_reason: rejectionReason || '',
+    });
+    return mapBackendPO(response.data.po || response.data);
+  },
+
+  async updateDeliveryStatus(id: string | number, deliveryStatus: 'pending' | 'shipped' | 'delivered'): Promise<PurchaseOrder> {
+    let numericId = id;
+    if (typeof id === 'string') {
+      if (id.startsWith('PO-2026-')) {
+        numericId = id.replace('PO-2026-', '').replace(/^0+/, '');
+      } else if (id.startsWith('PO-')) {
+        numericId = id.replace('PO-', '').replace(/^0+/, '');
+      }
+    }
+    const response = await apiClient.post(`/dashboard/purchase-orders/${numericId}/delivery-status/`, {
+      delivery_status: deliveryStatus,
+    });
     return mapBackendPO(response.data.po || response.data);
   },
 

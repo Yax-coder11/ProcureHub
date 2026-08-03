@@ -150,9 +150,11 @@ function ErrorBanner({ message, onRetry }) {
 // Main page
 // ---------------------------------------------------------------------------
 
+import { UniversalDashboardCharts } from '../components/dashboard/UniversalDashboardCharts'
+
 function DashboardPage() {
-  const { user, role }                                      = useAuth()
-  const { stats, quickActions, activities, loading, error, refresh } = useDashboard()
+  const { user, role } = useAuth()
+  const { stats, quickActions, activities, charts, loading, error, refresh } = useDashboard()
 
   if (!user) return null
 
@@ -175,6 +177,9 @@ function DashboardPage() {
         <>
           <StatsGrid stats={stats} />
           <QuickActions actions={quickActions} />
+
+          {/* Live Dynamic Analytics Charts */}
+          <UniversalDashboardCharts charts={charts} isLoading={loading} />
 
           <div className="card shadow-sm border-0">
             <div className="card-body">

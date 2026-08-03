@@ -155,7 +155,7 @@ export const invoiceService = {
 
   async getApprovedPurchaseOrders(): Promise<any[]> {
     try {
-      const response = await apiClient.get('/dashboard/purchase-orders/', { params: { status: 'approved', page_size: 100 } });
+      const response = await apiClient.get('/dashboard/invoices/eligible-pos/');
       return response.data.results || response.data || [];
     } catch (err) {
       console.error('API getApprovedPurchaseOrders failed:', err);

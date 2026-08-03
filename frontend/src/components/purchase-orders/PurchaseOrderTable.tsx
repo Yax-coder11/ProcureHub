@@ -41,6 +41,10 @@ interface PurchaseOrderTableProps {
   onTrackDelivery: (po: PurchaseOrder) => void;
   onDownloadPDF: (po: PurchaseOrder) => void;
   onPrint: (po: PurchaseOrder) => void;
+  onVendorAccept?: (po: PurchaseOrder) => void;
+  onVendorReject?: (po: PurchaseOrder) => void;
+  onUpdateDeliveryStatus?: (po: PurchaseOrder, status: 'pending' | 'shipped' | 'delivered') => void;
+  onGenerateInvoice?: (po: PurchaseOrder) => void;
   selectedRows: string[];
   setSelectedRows: (ids: string[]) => void;
   onBulkAction: (action: string, ids: string[]) => void;
@@ -66,6 +70,10 @@ export function PurchaseOrderTable({
   onTrackDelivery,
   onDownloadPDF,
   onPrint,
+  onVendorAccept,
+  onVendorReject,
+  onUpdateDeliveryStatus,
+  onGenerateInvoice,
   selectedRows,
   setSelectedRows,
   onBulkAction,
@@ -500,6 +508,68 @@ export function PurchaseOrderTable({
                               >
                                 <CheckCircle className="h-3.5 w-3.5 mr-2 text-emerald-500" />
                                 Approve
+                              </button>
+                            )}
+                            {row.status === 'approved' && onVendorAccept && (
+                              <button
+                                onClick={() => {
+                                  onVendorAccept(row);
+                                  setActiveActionsRowId(null);
+                                }}
+                                className="flex items-center w-full px-2.5 py-1.5 text-xs text-emerald-600 font-medium hover:bg-emerald-50 dark:hover:bg-emerald-950/20 rounded-lg"
+                              >
+                                <CheckCircle className="h-3.5 w-3.5 mr-2 text-emerald-500" />
+                                Accept PO
+                              </button>
+                            )}
+                            {row.status === 'approved' && onVendorReject && (
+                              <button
+                                onClick={() => {
+                                  onVendorReject(row);
+                                  setActiveActionsRowId(null);
+                                }}
+                                className="flex items-center w-full px-2.5 py-1.5 text-xs text-rose-600 font-medium hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-lg"
+                              >
+                                <XCircle className="h-3.5 w-3.5 mr-2 text-rose-500" />
+                                Reject PO
+                              </button>
+                            )}
+                            {row.status === 'accepted' && row.delivery_status !== 'delivered' && onUpdateDeliveryStatus && (
+                              <>
+                                {row.delivery_status !== 'shipped' && (
+                                  <button
+                                    onClick={() => {
+                                      onUpdateDeliveryStatus(row, 'shipped');
+                                      setActiveActionsRowId(null);
+                                    }}
+                                    className="flex items-center w-full px-2.5 py-1.5 text-xs text-indigo-600 font-medium hover:bg-indigo-50 dark:hover:bg-indigo-950/20 rounded-lg"
+                                  >
+                                    <Truck className="h-3.5 w-3.5 mr-2 text-indigo-500" />
+                                    Mark Shipped
+                                  </button>
+                                )}
+                                <button
+                                  onClick={() => {
+                                    onUpdateDeliveryStatus(row, 'delivered');
+                                    setActiveActionsRowId(null);
+                                  }}
+                                  className="flex items-center w-full px-2.5 py-1.5 text-xs text-teal-600 font-medium hover:bg-teal-50 dark:hover:bg-teal-950/20 rounded-lg"
+                                >
+                                  <Truck className="h-3.5 w-3.5 mr-2 text-teal-500" />
+                                  Mark Delivered
+                                </button>
+                              </>
+                            )}
+                            {row.status === 'accepted' && row.delivery_status === 'delivered' && onGenerateInvoice && (
+                              <button
+                                onClick={() => {
+                                  onGenerateInvoice(row);
+                                  setActiveActionsRowId(null);
+                                }}
+                                className="flex items-center w-full px-2.5 py-1.5 text-xs text-brand-600 font-bold hover:bg-brand-50 dark:hover:bg-brand-950/20 rounded-lg"
+                              >
+                                <CheckCircle className="h-3.5 w-3.5 mr-2 text-brand-500" />
+                                Generate Invoice
                               </button>
                             )}
                             <button

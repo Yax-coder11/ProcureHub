@@ -171,8 +171,17 @@ class PurchaseOrder(models.Model):
         ("pending_approval", "Pending Approval"),
         ("approved", "Approved"),
         ("rejected", "Rejected"),
+        ("accepted", "Accepted"),
+        ("vendor_rejected", "Vendor Rejected"),
         ("fulfilled", "Fulfilled"),
+        ("closed", "Closed"),
         ("cancelled", "Cancelled"),
+    ]
+
+    DELIVERY_STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("shipped", "Shipped"),
+        ("delivered", "Delivered"),
     ]
 
     rfq = models.ForeignKey(
@@ -199,6 +208,7 @@ class PurchaseOrder(models.Model):
     po_number = models.CharField(max_length=64, unique=True)
     total_amount = models.DecimalField(max_digits=14, decimal_places=2)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
+    delivery_status = models.CharField(max_length=20, choices=DELIVERY_STATUS_CHOICES, default="pending")
     notes = models.TextField(blank=True)
     rejection_reason = models.TextField(blank=True, help_text="Manager remarks when rejecting this PO")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -230,7 +240,8 @@ class PurchaseOrder(models.Model):
         workflow = {
             "draft": "pending_approval",
             "pending_approval": "approved",
-            "approved": "fulfilled",
+            "approved": "accepted",
+            "accepted": "fulfilled",
         }
         next_status = workflow.get(self.status)
         if next_status:
@@ -245,6 +256,7 @@ class Invoice(models.Model):
 
     STATUS_CHOICES = [
         ("draft", "Draft"),
+        ("submitted", "Submitted"),
         ("pending", "Pending"),
         ("pending_payment", "Pending Payment"),
         ("verified", "Verified"),
@@ -263,8 +275,9 @@ class Invoice(models.Model):
     invoice_number = models.CharField(max_length=64, unique=True, blank=True)
     amount = models.DecimalField(max_digits=14, decimal_places=2)
     due_date = models.DateField(null=True, blank=True)
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="submitted")
     notes = models.TextField(blank=True)
+    attachment = models.FileField(upload_to="invoice_attachments/", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -363,3 +376,9 @@ class Payment(models.Model):
             if self.invoice.status != new_status:
                 self.invoice.status = new_status
                 self.invoice.save(update_fields=["status", "updated_at"])
+
+            if new_status == "paid" and self.invoice.purchase_order:
+                po = self.invoice.purchase_order
+                if po.status != "closed":
+                    po.status = "closed"
+                    po.save(update_fields=["status", "updated_at"])

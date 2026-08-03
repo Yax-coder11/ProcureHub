@@ -167,6 +167,7 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
             "vendor_name",
             "total_amount",
             "status",
+            "delivery_status",
             "notes",
             "rejection_reason",
             "created_by_username",
@@ -185,6 +186,8 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
 class InvoiceSerializer(serializers.ModelSerializer):
     vendor_name = serializers.CharField(source="vendor.company_name", read_only=True)
     purchase_order_number = serializers.CharField(source="purchase_order.po_number", read_only=True)
+    rfq_title = serializers.CharField(source="purchase_order.rfq.title", read_only=True)
+    created_by_username = serializers.CharField(source="purchase_order.created_by.username", read_only=True)
 
     class Meta:
         model = Invoice
@@ -193,27 +196,48 @@ class InvoiceSerializer(serializers.ModelSerializer):
             "invoice_number",
             "purchase_order",
             "purchase_order_number",
+            "rfq_title",
+            "created_by_username",
             "vendor",
             "vendor_name",
             "amount",
             "status",
             "due_date",
             "notes",
+            "attachment",
             "created_at",
             "updated_at",
         )
-        read_only_fields = ("id", "invoice_number", "vendor", "vendor_name", "purchase_order_number", "created_at", "updated_at")
+        read_only_fields = (
+            "id",
+            "invoice_number",
+            "vendor",
+            "vendor_name",
+            "purchase_order_number",
+            "rfq_title",
+            "created_by_username",
+            "created_at",
+            "updated_at",
+        )
 
     def validate_purchase_order(self, value):
         if not value:
             raise serializers.ValidationError("Purchase Order reference is required.")
-        if value.status != "approved":
-            raise serializers.ValidationError(f"Invoices can only be created for Approved Purchase Orders. (Selected PO status is '{value.status}')")
+
+        if value.status != "accepted":
+            raise serializers.ValidationError(
+                f"Invoices can only be created after the Purchase Order is accepted by the vendor. (Current PO status is '{value.status}')"
+            )
+
+        if value.delivery_status != "delivered":
+            raise serializers.ValidationError(
+                f"Invoices can only be created after the Purchase Order has been delivered. (Current delivery status is '{value.delivery_status}')"
+            )
 
         # Prevent duplicate invoices for the same PO
         request = self.context.get("request")
         if request and request.method == "POST":
-            if Invoice.objects.filter(purchase_order=value).exists():
+            if Invoice.objects.filter(purchase_order=value).exclude(status="cancelled").exists():
                 raise serializers.ValidationError("An invoice has already been generated for this Purchase Order. Duplicate invoices are not allowed.")
         return value
 

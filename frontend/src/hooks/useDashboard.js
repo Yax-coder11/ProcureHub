@@ -113,6 +113,7 @@ export default function useDashboard() {
     quickActions: data?.quick_actions ?? [],
     stats:        data?.stats         ?? [],
     activities:   data?.activities    ?? [],
+    charts:       data?.charts        ?? {},
     loading,
     error,
     refresh,
@@ -121,4 +122,6 @@ export default function useDashboard() {
 
 export function clearDashboardCache() {
   _clearCache()
+  window.dispatchEvent(new Event('dashboard:clear_cache'))
 }
+

@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Download, RefreshCw } from 'lucide-react'
 import { invoiceService } from '../../services/invoiceService'
@@ -12,8 +13,11 @@ import { InvoiceForm } from '../../components/invoices/InvoiceForm'
 import { Button } from '../../components/ui/button'
 
 export default function InvoicesPage() {
+  const [searchParams] = useSearchParams()
   const { toast } = useToast()
   const queryClient = useQueryClient()
+
+  const poQueryId = searchParams.get('po')
 
   // --- Filter and UI States ---
   const [search, setSearch] = React.useState('')
@@ -26,7 +30,8 @@ export default function InvoicesPage() {
   const [sortOrder, setSortOrder] = React.useState('desc')
 
   // Modals & Drawers state
-  const [isFormOpen, setIsFormOpen] = React.useState(false)
+  const [isFormOpen, setIsFormOpen] = React.useState(() => Boolean(poQueryId))
+  const [selectedPoId, setSelectedPoId] = React.useState(() => poQueryId || null)
   const [editingInvoice, setEditingInvoice] = React.useState(null)
 
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false)
@@ -390,9 +395,11 @@ export default function InvoicesPage() {
         onClose={() => {
           setIsFormOpen(false)
           setEditingInvoice(null)
+          setSelectedPoId(null)
         }}
         onSubmit={handleCreateOrUpdate}
         initialData={editingInvoice}
+        selectedPoId={selectedPoId}
       />
 
     </div>
