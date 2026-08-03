@@ -10,7 +10,7 @@ interface QuotationDetailsProps {
 
 export function QuotationDetails({ quotation }: QuotationDetailsProps) {
   let statusVariant: 'success' | 'warning' | 'danger' | 'default' | 'info' = 'default';
-  if (quotation.status === 'accepted') statusVariant = 'success';
+  if (quotation.status === 'accepted' || quotation.status === 'selected') statusVariant = 'success';
   if (quotation.status === 'submitted') statusVariant = 'info';
   if (quotation.status === 'draft') statusVariant = 'default';
   if (quotation.status === 'rejected') statusVariant = 'danger';

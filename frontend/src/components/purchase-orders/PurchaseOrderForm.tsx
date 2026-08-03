@@ -13,10 +13,10 @@ import { Button } from '../ui/button';
 // Form validation schema
 const lineItemSchema = z.object({
   productName: z.string().min(1, 'Product name is required'),
-  quantity: z.number({ coerce: true }).min(1, 'Quantity must be at least 1'),
-  unitPrice: z.number({ coerce: true }).min(0.01, 'Price must be greater than 0'),
-  discount: z.number({ coerce: true }).min(0, 'Discount cannot be negative').max(100, 'Discount cannot exceed 100%'),
-  tax: z.number({ coerce: true }).min(0, 'GST cannot be negative').max(100, 'GST cannot exceed 100%'),
+  quantity: z.coerce.number().min(1, 'Quantity must be at least 1'),
+  unitPrice: z.coerce.number().min(0.01, 'Price must be greater than 0'),
+  discount: z.coerce.number().min(0, 'Discount cannot be negative').max(100, 'Discount cannot exceed 100%'),
+  tax: z.coerce.number().min(0, 'GST cannot be negative').max(100, 'GST cannot exceed 100%'),
 });
 
 const poFormSchema = z.object({
@@ -27,7 +27,7 @@ const poFormSchema = z.object({
   expectedDeliveryDate: z.string().min(1, 'Expected delivery date is required'),
   priority: z.enum(['low', 'medium', 'high', 'urgent'] as const),
   paymentTerms: z.string().min(1, 'Payment terms are required'),
-  shippingCost: z.number({ coerce: true }).min(0, 'Shipping cost cannot be negative'),
+  shippingCost: z.coerce.number().min(0, 'Shipping cost cannot be negative'),
   notes: z.string().optional(),
   lineItems: z.array(lineItemSchema).min(1, 'At least one line item is required'),
 });
@@ -100,7 +100,7 @@ export function PurchaseOrderForm({
     reset,
     formState: { errors },
   } = useForm<POFormValues>({
-    resolver: zodResolver(poFormSchema),
+    resolver: zodResolver(poFormSchema) as any,
     defaultValues,
   });
 
@@ -114,51 +114,35 @@ export function PurchaseOrderForm({
     reset(defaultValues);
   }, [initialData, reset, defaultValues]);
 
-  const watchLineItems = watch('lineItems') || [];
-  const watchShipping = watch('shippingCost') || 0;
-  const watchSupplierId = watch('supplierId');
+  const watchedLineItems = watch('lineItems') || [];
+  const watchShipping = Number(watch('shippingCost') || 0);
 
-  // Dynamically compute totals
   const totals = React.useMemo(() => {
     return calculatePOTotals(
-      watchLineItems.map((item) => ({
-        id: '', // dummy ID
-        productName: item.productName || '',
-        quantity: Number(item.quantity) || 0,
-        unitPrice: Number(item.unitPrice) || 0,
-        discount: Number(item.discount) || 0,
-        tax: Number(item.tax) || 0,
-      })),
-      Number(watchShipping) || 0
+      watchedLineItems.map((item: any, idx: number) => ({ id: String(idx + 1), ...item })),
+      watchShipping
     );
-  }, [watchLineItems, watchShipping]);
+  }, [watchedLineItems, watchShipping]);
 
   const handleFormSubmit = (data: POFormValues, submitType: 'draft' | 'pending_approval') => {
     onSubmit(data, submitType);
-    reset();
-  };
-
-  const getSupplierName = (id: string) => {
-    const s = suppliers.find((v) => v.value === id);
-    return s ? s.label : '';
   };
 
   return (
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={initialData ? `Edit Purchase Order - ${initialData.poNumber}` : 'Create Purchase Order'}
-      description="Fill in procurement details below"
+      title={initialData ? 'Edit Purchase Order' : 'Create Purchase Order'}
       size="xl"
       footer={
-        <div className="flex justify-end gap-2 w-full">
+        <div className="flex items-center justify-end space-x-3">
           <Button variant="outline" size="sm" onClick={onClose} className="dark:border-slate-800 dark:text-slate-350 dark:hover:bg-slate-800">
             Cancel
           </Button>
           <Button
             variant="secondary"
             size="sm"
-            onClick={handleSubmit((data) => handleFormSubmit(data, 'draft'))}
+            onClick={handleSubmit((data: any) => handleFormSubmit(data, 'draft'))}
             className="dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
           >
             Save Draft
@@ -166,7 +150,7 @@ export function PurchaseOrderForm({
           <Button
             variant="primary"
             size="sm"
-            onClick={handleSubmit((data) => handleFormSubmit(data, 'pending_approval'))}
+            onClick={handleSubmit((data: any) => handleFormSubmit(data, 'pending_approval'))}
           >
             Submit for Approval
           </Button>

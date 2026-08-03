@@ -19,7 +19,7 @@ import { Drawer } from '../ui/drawer';
 import { Dialog } from '../ui/dialog';
 
 export default function VendorManagement() {
-  const { user } = useAuth();
+  const { user }: any = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 

@@ -5,6 +5,7 @@ from .views import (
     DashboardStatsView,
     DashboardView,
     RFQViewSet,
+    RFQQuotationComparisonView,
     VendorQuotationListCreateView,
     VendorQuotationDetailView,
     VendorQuotationStatsView,
@@ -13,6 +14,7 @@ from .views import (
     PurchaseOrderDetailView,
     ApprovePurchaseOrderView,
     RejectPurchaseOrderView,
+    ResubmitPurchaseOrderView,
     InvoiceListCreateView,
     InvoiceDetailView,
     VerifyInvoiceView,
@@ -35,6 +37,7 @@ urlpatterns = [
     path("rfqs/", RFQViewSet.as_view({"get": "list", "post": "create"}), name="rfq-list"),
     path("rfqs/active-vendors/", RFQViewSet.as_view({"get": "active_vendors"}), name="rfq-active-vendors"),
     path("rfqs/<int:pk>/", RFQViewSet.as_view({"get": "retrieve", "put": "update", "patch": "partial_update", "delete": "destroy"}), name="rfq-detail"),
+    path("rfqs/<int:rfq_pk>/compare-quotations/", RFQQuotationComparisonView.as_view(), name="rfq-compare-quotations"),
 
     # ── Quotation module ──────────────────────────────────────────────────
     path("quotations/stats/", VendorQuotationStatsView.as_view(), name="vendor-quotation-stats"),
@@ -47,6 +50,7 @@ urlpatterns = [
     path("purchase-orders/<int:pk>/", PurchaseOrderDetailView.as_view(), name="po-detail"),
     path("purchase-orders/<int:pk>/approve/", ApprovePurchaseOrderView.as_view(), name="po-approve"),
     path("purchase-orders/<int:pk>/reject/", RejectPurchaseOrderView.as_view(), name="po-reject"),
+    path("purchase-orders/<int:pk>/resubmit/", ResubmitPurchaseOrderView.as_view(), name="po-resubmit"),
 
     # ── Invoice module ────────────────────────────────────────────────────
     path("invoices/stats/", InvoiceStatsView.as_view(), name="invoice-stats"),

@@ -20,6 +20,7 @@ class RFQSerializer(serializers.ModelSerializer):
         source="assigned_vendors", many=True, read_only=True
     )
     vendor_name = serializers.SerializerMethodField()
+    my_quotation_status = serializers.SerializerMethodField()
 
     class Meta:
         model = RFQ
@@ -35,6 +36,7 @@ class RFQSerializer(serializers.ModelSerializer):
             "status",
             "created_by_username",
             "vendor_name",
+            "my_quotation_status",
             "assigned_vendors",
             "assigned_vendors_details",
             "created_at",
@@ -42,6 +44,24 @@ class RFQSerializer(serializers.ModelSerializer):
 
     def get_vendor_name(self, obj):
         return ", ".join([v.company_name for v in obj.assigned_vendors.all()])
+
+    def get_my_quotation_status(self, obj):
+        request = self.context.get("request")
+        if not request or not getattr(request.user, "is_authenticated", False):
+            return None
+        if getattr(request.user, "role", None) != "vendor":
+            return None
+        try:
+            vendor = request.user.vendor_profile
+        except Vendor.DoesNotExist:
+            return None
+
+        quotation = (
+            obj.quotations.filter(vendor=vendor)
+            .order_by("-created_at")
+            .first()
+        )
+        return quotation.status if quotation else None
 
     def create(self, validated_data):
         assigned_vendors = validated_data.pop("assigned_vendors", [])
@@ -81,6 +101,7 @@ class QuotationSerializer(serializers.ModelSerializer):
     rfq_title = serializers.CharField(source="rfq.title", read_only=True)
     rfq_number = serializers.CharField(source="rfq.rfq_number", read_only=True)
     vendor_name = serializers.CharField(source="vendor.company_name", read_only=True)
+    vendor_username = serializers.CharField(source="vendor.user.username", read_only=True)
 
     class Meta:
         model = Quotation
@@ -90,6 +111,7 @@ class QuotationSerializer(serializers.ModelSerializer):
             "rfq_title",
             "rfq_number",
             "vendor_name",
+            "vendor_username",
             "unit_price",
             "quantity",
             "total_price",
@@ -114,6 +136,17 @@ class QuotationSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Quantity must be at least 1.")
         return value
 
+    def validate(self, attrs):
+        rfq = attrs.get("rfq", getattr(self.instance, "rfq", None))
+        vendor = attrs.get("vendor", getattr(self.instance, "vendor", None))
+        if rfq and vendor:
+            existing = Quotation.objects.filter(rfq=rfq, vendor=vendor)
+            if self.instance:
+                existing = existing.exclude(pk=self.instance.pk)
+            if existing.exists():
+                raise serializers.ValidationError({"detail": "You have already submitted a quotation for this RFQ."})
+        return attrs
+
 
 class PurchaseOrderSerializer(serializers.ModelSerializer):
     rfq_number = serializers.CharField(source="rfq.rfq_number", read_only=True)
@@ -135,6 +168,7 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
             "total_amount",
             "status",
             "notes",
+            "rejection_reason",
             "created_by_username",
             "approved_by_username",
             "created_at",
@@ -144,6 +178,7 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             "vendor": {"required": False, "allow_null": True},
             "total_amount": {"required": False, "allow_null": True},
+            "rejection_reason": {"required": False, "allow_blank": True},
         }
 
 

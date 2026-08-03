@@ -8,14 +8,8 @@ import { Input } from '../ui/input';
 
 const quotationSchema = z.object({
   rfq: z.string().min(1, 'RFQ selection is required.'),
-  unit_price: z.preprocess(
-    (val) => (val === '' ? 0 : Number(val)),
-    z.number().min(0.01, 'Unit price must be greater than 0.')
-  ),
-  quantity: z.preprocess(
-    (val) => (val === '' ? 1 : Number(val)),
-    z.number().min(1, 'Quantity must be at least 1.')
-  ),
+  unit_price: z.coerce.number().min(0.01, 'Unit price must be greater than 0.'),
+  quantity: z.coerce.number().min(1, 'Quantity must be at least 1.'),
   delivery_time: z.string().min(1, 'Delivery time is required.'),
   warranty: z.string().min(1, 'Warranty info is required.'),
   valid_until: z.string().min(1, 'Validity date is required.'),
@@ -72,7 +66,7 @@ export function QuotationForm({
     watch,
     formState: { errors },
   } = useForm<QuotationFormValues>({
-    resolver: zodResolver(quotationSchema),
+    resolver: zodResolver(quotationSchema) as any,
     defaultValues,
   });
 
@@ -88,7 +82,7 @@ export function QuotationForm({
   };
 
   return (
-    <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4 p-1">
+    <form onSubmit={handleSubmit((values: any) => handleFormSubmit(values))} className="space-y-4 p-1">
       <div>
         <label className="block text-xs font-semibold text-slate-700 mb-1.5 uppercase tracking-wide">
           Select RFQ *

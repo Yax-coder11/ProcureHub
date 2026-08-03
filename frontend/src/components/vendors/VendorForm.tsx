@@ -24,9 +24,7 @@ const vendorSchema = z.object({
   city: z.string().min(2, 'City is required.'),
   state: z.string().min(2, 'State is required.'),
   pincode: z.string().min(6, 'Pincode must be at least 6 characters.').max(8, 'Pincode cannot exceed 8 characters.'),
-  status: z.enum(['active', 'inactive', 'pending'] as const, {
-    required_error: 'Status is required.',
-  }),
+  status: z.union([z.literal('active'), z.literal('inactive'), z.literal('pending')]),
   notes: z.string().optional(),
 });
 

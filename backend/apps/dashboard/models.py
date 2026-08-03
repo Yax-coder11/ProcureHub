@@ -121,6 +121,7 @@ class Quotation(models.Model):
         ("submitted", "Submitted"),
         ("under_review", "Under Review"),
         ("accepted", "Accepted"),
+        ("selected", "Selected"),
         ("rejected", "Rejected"),
     ]
 
@@ -143,6 +144,9 @@ class Quotation(models.Model):
         verbose_name = "Quotation"
         verbose_name_plural = "Quotations"
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["rfq", "vendor"], name="unique_quotation_per_rfq_vendor")
+        ]
 
     def __str__(self):
         return f"Quotation by {self.vendor} for {self.rfq}"
@@ -196,6 +200,7 @@ class PurchaseOrder(models.Model):
     total_amount = models.DecimalField(max_digits=14, decimal_places=2)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
     notes = models.TextField(blank=True)
+    rejection_reason = models.TextField(blank=True, help_text="Manager remarks when rejecting this PO")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

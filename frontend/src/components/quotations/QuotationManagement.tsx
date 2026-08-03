@@ -244,8 +244,6 @@ export default function QuotationManagement() {
       const res = await quotationService.getQuotations({
         search: debouncedSearch,
         status: statusFilter,
-        rfq: rfqFilter,
-        customer: customerFilter,
         pageSize: 1000,
         sortBy,
         sortOrder,

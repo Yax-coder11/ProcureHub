@@ -1,4 +1,4 @@
-export type QuotationStatus = 'draft' | 'submitted' | 'accepted' | 'rejected' | 'expired';
+export type QuotationStatus = 'draft' | 'submitted' | 'accepted' | 'selected' | 'rejected' | 'expired';
 
 export interface QuotationLineItem {
   id: string;
@@ -23,4 +23,9 @@ export interface Quotation {
   validityDate: string; // YYYY-MM-DD
   status: QuotationStatus;
   submittedDate?: string; // YYYY-MM-DD
+  pdfAttachmentUrl?: string;
+  deliveryTime?: string;
+  warranty?: string;
+  unitPrice?: number;
+  quantity?: number;
 }

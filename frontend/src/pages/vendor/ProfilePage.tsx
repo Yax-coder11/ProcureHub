@@ -151,7 +151,7 @@ export default function ProfilePage() {
 
   // 3. Update profile mutation
   const updateProfileMutation = useMutation({
-    mutationFn: (updatedValues: Partial<VendorProfile>) => vendorProfileService.updateProfile(updatedValues),
+    mutationFn: (updatedValues: any) => vendorProfileService.updateProfile(updatedValues),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['vendorProfile'] });
       toast({

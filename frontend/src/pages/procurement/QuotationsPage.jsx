@@ -1,4 +1,21 @@
+/**
+ * QuotationsPage.jsx  —  Procurement Officer: Quotation Comparison & Winner Selection
+ *
+ * Accessible at /procurement/quotations
+ * Supports deep-link via ?rfq=<id> to pre-select a specific RFQ for comparison.
+ *
+ * Features:
+ *  - Stats overview (total, pending, selected, rejected)
+ *  - RFQ selector dropdown — filters the comparison table
+ *  - Comparison table showing ONLY submitted quotations for the chosen RFQ
+ *  - Winner selection with confirmation modal
+ *  - Winner-lock: prevents selecting multiple winners or changing a finalised winner
+ *  - "Generate PO" button for the winning quotation (unchanged workflow)
+ *  - 100% database-driven — no hardcoded data
+ */
+
 import { useState, useEffect, useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import PageShell from '../../components/ui/PageShell'
 import StatusBadge from '../../components/ui/StatusBadge'
 import LoadingSpinner from '../../components/ui/LoadingSpinner'
@@ -10,72 +27,91 @@ import { purchaseOrderService } from '../../services/purchaseOrderService'
 import apiClient from '../../api/apiClient'
 
 export default function QuotationsPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+
   const [rfqs, setRfqs] = useState([])
-  const [selectedRfqId, setSelectedRfqId] = useState('all')
-  const [quotations, setQuotations] = useState([])
+  // Pre-select from URL param ?rfq=<id>
+  const [selectedRfqId, setSelectedRfqId] = useState(searchParams.get('rfq') || 'all')
+
+  // Comparison data (from dedicated endpoint when an RFQ is selected)
+  const [comparisonData, setComparisonData] = useState(null)  // { rfq, quotations, winner_selected, … }
+
+  // All-quotations list (used when selectedRfqId === 'all')
+  const [allQuotations, setAllQuotations] = useState([])
+
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
-  // Modals & Confirmation
+  // Winner selection state
   const [selectedQuoteForWinner, setSelectedQuoteForWinner] = useState(null)
   const [isSubmittingWinner, setIsSubmittingWinner] = useState(false)
   const [actionSuccessMsg, setActionSuccessMsg] = useState(null)
 
   // Stats
-  const [stats, setStats] = useState({
-    total: 0,
-    submitted: 0,
-    accepted: 0,
-    rejected: 0,
-  })
+  const [stats, setStats] = useState({ total: 0, submitted: 0, accepted: 0, rejected: 0 })
 
-  // Fetch RFQs for dropdown selector
+  // Clear URL param after reading it once
+  useEffect(() => {
+    const rfqParam = searchParams.get('rfq')
+    if (rfqParam) {
+      setSelectedRfqId(rfqParam)
+      setSearchParams({}, { replace: true })
+    }
+  }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Fetch all RFQs for the dropdown
   const fetchRfqs = useCallback(async () => {
     try {
-      const data = await rfqService.getRfqs({ page_size: 100 })
+      const data = await rfqService.getRfqs({ page_size: 200 })
       setRfqs(data.results || [])
     } catch (err) {
-      console.error('Failed to fetch RFQs list:', err)
+      console.error('Failed to fetch RFQ list:', err)
     }
   }, [])
 
-  // Fetch Quotations & Calculate Metrics
-  const fetchQuotations = useCallback(async () => {
+  // Fetch comparison data (specific RFQ) or all quotations
+  const fetchData = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const params = { page_size: 100 }
       if (selectedRfqId && selectedRfqId !== 'all') {
-        params.rfq = selectedRfqId
-      }
-      const response = await apiClient.get('/dashboard/quotations/', { params })
-      const results = response.data.results || []
-      setQuotations(results)
+        // Use the dedicated comparison endpoint — only submitted quotations
+        const res = await apiClient.get(`/dashboard/rfqs/${selectedRfqId}/compare-quotations/`)
+        setComparisonData(res.data)
+        setAllQuotations([])
 
-      // Calculate metrics
-      setStats({
-        total: results.length,
-        submitted: results.filter(q => q.status === 'submitted' || q.status === 'under_review').length,
-        accepted: results.filter(q => q.status === 'accepted').length,
-        rejected: results.filter(q => q.status === 'rejected').length,
-      })
+        const quotations = res.data.quotations || []
+        setStats({
+          total: quotations.length,
+          submitted: quotations.filter(q => q.status === 'submitted' || q.status === 'under_review').length,
+          accepted: quotations.filter(q => q.status === 'selected' || q.status === 'accepted').length,
+          rejected: quotations.filter(q => q.status === 'rejected').length,
+        })
+      } else {
+        // All quotations — global view
+        setComparisonData(null)
+        const response = await apiClient.get('/dashboard/quotations/', { params: { page_size: 200 } })
+        const results = response.data.results || []
+        setAllQuotations(results)
+        setStats({
+          total: results.length,
+          submitted: results.filter(q => q.status === 'submitted' || q.status === 'under_review').length,
+          accepted: results.filter(q => q.status === 'accepted' || q.status === 'selected').length,
+          rejected: results.filter(q => q.status === 'rejected').length,
+        })
+      }
     } catch (err) {
-      console.error('Failed to fetch quotations:', err)
-      setError('Failed to load vendor quotations comparison data.')
+      console.error('Failed to load quotations:', err)
+      setError(err?.response?.data?.detail || 'Failed to load quotation data.')
     } finally {
       setLoading(false)
     }
   }, [selectedRfqId])
 
-  useEffect(() => {
-    fetchRfqs()
-  }, [fetchRfqs])
+  useEffect(() => { fetchRfqs() }, [fetchRfqs])
+  useEffect(() => { fetchData() }, [fetchData])
 
-  useEffect(() => {
-    fetchQuotations()
-  }, [fetchQuotations])
-
-  // Handle Winner Selection Confirmation
+  // Handle winner selection
   const handleSelectWinnerConfirm = async () => {
     if (!selectedQuoteForWinner) return
     setIsSubmittingWinner(true)
@@ -84,10 +120,9 @@ export default function QuotationsPage() {
       const result = await quotationService.selectWinner(selectedQuoteForWinner.id)
       setActionSuccessMsg(result.detail || 'Winning quotation selected successfully!')
       setSelectedQuoteForWinner(null)
-      fetchQuotations()
-      fetchRfqs() // Refresh RFQ status
+      fetchData()
+      fetchRfqs()
     } catch (err) {
-      console.error('Error selecting winner:', err)
       alert(err?.response?.data?.detail || 'Failed to select winning quotation.')
     } finally {
       setIsSubmittingWinner(false)
@@ -96,39 +131,53 @@ export default function QuotationsPage() {
 
   const fmtDate = (iso) => {
     if (!iso) return '—'
-    return new Date(iso).toLocaleDateString('en-US', {
-      year: 'numeric', month: 'short', day: 'numeric',
-    })
+    return new Date(iso).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' })
   }
 
-  const fmtCurrency = (amt) => {
-    return `₹${Number(amt || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
-  }
+  const fmtCurrency = (amt) =>
+    `₹${Number(amt || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
 
-  // Selected RFQ Detail Object if an RFQ is explicitly filtered
+  // Resolved display data
   const activeRfqDetail = rfqs.find(r => String(r.id) === String(selectedRfqId))
+
+  // When a specific RFQ is selected, use the comparison endpoint's data (submitted only)
+  const displayQuotations = selectedRfqId !== 'all' && comparisonData
+    ? comparisonData.quotations
+    : allQuotations
+
+  const winnerSelected = comparisonData?.winner_selected || false
+  const submittedCount = comparisonData?.submitted_count ?? displayQuotations.filter(
+    q => q.status === 'submitted' || q.status === 'under_review'
+  ).length
+
+  // Only submitted quotations are eligible for winner selection
+  const canSelectWinner = (q) =>
+    (q.status === 'submitted' || q.status === 'under_review') && !winnerSelected
 
   return (
     <PageShell
-      breadcrumbItems={[{ label: 'Home', href: '/procurement/dashboard' }, { label: 'Quotation Comparison' }]}
+      breadcrumbItems={[
+        { label: 'Home', href: '/procurement/dashboard' },
+        { label: 'Quotation Comparison' },
+      ]}
       title="Quotations & Bid Comparison"
-      subtitle="Evaluate vendor proposals, compare pricing and delivery specs, and select winning bid contracts."
+      subtitle="Evaluate vendor proposals, compare pricing and delivery specs, and select the winning bid."
       actions={
-        <SecondaryButton onClick={fetchQuotations}>
-          Refresh List
+        <SecondaryButton onClick={fetchData}>
+          <i className="bi bi-arrow-clockwise me-1"></i> Refresh
         </SecondaryButton>
       }
     >
-      {/* Alert Banner for Actions */}
+      {/* Success / action banner */}
       {actionSuccessMsg && (
         <div className="alert alert-success alert-dismissible fade show d-flex align-items-center mb-4" role="alert">
           <i className="bi bi-check-circle-fill me-2 fs-5"></i>
           <div>{actionSuccessMsg}</div>
-          <button type="button" className="btn-close" onClick={() => setActionSuccessMsg(null)}></button>
+          <button type="button" className="btn-close" onClick={() => setActionSuccessMsg(null)} />
         </div>
       )}
 
-      {/* Overview Stat Cards */}
+      {/* Stats */}
       <div className="row g-3 mb-4">
         <div className="col-12 col-sm-6 col-lg-3">
           <StatCard title="Total Quotations" value={stats.total} icon="clipboard-data" tone="primary" />
@@ -144,37 +193,38 @@ export default function QuotationsPage() {
         </div>
       </div>
 
-      {/* RFQ Selector Header */}
+      {/* RFQ Selector */}
       <div className="card shadow-sm border-0 mb-4">
         <div className="card-body p-4">
           <div className="row align-items-center g-3">
             <div className="col-12 col-md-6">
-              <label className="form-label fw-bold text-slate-700 mb-1" style={{ fontSize: '0.85rem' }}>
-                Filter / Compare by RFQ Requirement *
+              <label className="form-label fw-bold small text-slate-700 mb-1">
+                Filter / Compare by RFQ
               </label>
               <select
-                className="form-select border-slate-300 rounded-lg shadow-sm"
+                className="form-select border-slate-300 rounded-lg"
                 value={selectedRfqId}
                 onChange={(e) => setSelectedRfqId(e.target.value)}
               >
-                <option value="all">-- All RFQs & Submitted Bids --</option>
+                <option value="all">— All RFQs &amp; Submitted Bids —</option>
                 {rfqs.map((rfq) => (
                   <option key={rfq.id} value={rfq.id}>
-                    {rfq.rfq_number} - {rfq.title} (Status: {rfq.status.toUpperCase()})
+                    {rfq.rfq_number} — {rfq.title} ({rfq.status.toUpperCase()})
                   </option>
                 ))}
               </select>
             </div>
 
             {activeRfqDetail && (
-              <div className="col-12 col-md-6 border-start-md ps-md-4">
+              <div className="col-12 col-md-6 border-start ps-md-4">
                 <div className="d-flex align-items-center justify-content-between mb-1">
                   <span className="fw-bold text-slate-800">{activeRfqDetail.title}</span>
                   <StatusBadge status={activeRfqDetail.status} />
                 </div>
-                <div className="text-muted text-xs font-sans">
-                  <span>Category: <strong>{activeRfqDetail.category}</strong></span> | {' '}
-                  <span>Deadline: <strong className="text-danger">{fmtDate(activeRfqDetail.deadline)}</strong></span>
+                <div className="text-muted small">
+                  Category: <strong>{activeRfqDetail.category}</strong>
+                  {' · '}
+                  Deadline: <strong className="text-danger">{fmtDate(activeRfqDetail.deadline)}</strong>
                 </div>
               </div>
             )}
@@ -182,119 +232,195 @@ export default function QuotationsPage() {
         </div>
       </div>
 
-      {/* Main Quotations Bidding Comparison Table */}
+      {/* Winner-locked banner */}
+      {!loading && winnerSelected && comparisonData && (
+        <div className="alert alert-success d-flex align-items-center mb-4 py-2" role="status">
+          <i className="bi bi-trophy-fill me-2 fs-5 text-success"></i>
+          <div>
+            <strong>Winner already finalised</strong> — {comparisonData.winner_vendor_name}.
+            {' '}No further winner selection is possible for this RFQ unless the selection is reset.
+          </div>
+        </div>
+      )}
+
+      {/* No submitted quotations warning (RFQ selected but no eligible bids) */}
+      {!loading && !error && selectedRfqId !== 'all' && comparisonData && submittedCount === 0 && !winnerSelected && (
+        <div className="alert alert-warning d-flex align-items-center mb-4 py-2" role="alert">
+          <i className="bi bi-exclamation-triangle-fill me-2 fs-5 text-warning"></i>
+          <div>
+            <strong>No submitted quotations yet</strong> for this RFQ.
+            Winner selection is disabled until at least one vendor submits a bid.
+          </div>
+        </div>
+      )}
+
+      {/* Main Comparison Table */}
       <div className="card shadow-sm border-0 mb-4">
         <div className="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
           <h5 className="fw-bold text-slate-800 mb-0">
-            {selectedRfqId === 'all' ? 'All Vendor Quotations Directory' : `Bidding Proposals for ${activeRfqDetail?.rfq_number || 'Selected RFQ'}`}
+            {selectedRfqId === 'all'
+              ? 'All Vendor Quotations'
+              : `Bid Proposals for ${activeRfqDetail?.rfq_number || 'Selected RFQ'}`}
           </h5>
           <span className="badge bg-light text-dark border">
-            {quotations.length} {quotations.length === 1 ? 'Proposal' : 'Proposals'}
+            {displayQuotations.length} {displayQuotations.length === 1 ? 'Proposal' : 'Proposals'}
           </span>
         </div>
 
         <div className="card-body p-0">
           {loading ? (
             <div className="py-5 text-center">
-              <LoadingSpinner label="Loading quotations comparison data..." />
+              <LoadingSpinner label="Loading comparison data…" />
             </div>
           ) : error ? (
-            <div className="p-4 text-center text-danger">{error}</div>
-          ) : quotations.length === 0 ? (
+            <div className="p-4 text-center text-danger">
+              <i className="bi bi-exclamation-triangle-fill fs-2 d-block mb-2"></i>
+              {error}
+            </div>
+          ) : displayQuotations.length === 0 ? (
             <div className="py-5 text-center text-muted">
-              <i className="bi bi-file-earmark-x fs-1 d-block mb-2 text-slate-400"></i>
+              <i className="bi bi-file-earmark-x fs-1 d-block mb-2 text-slate-300"></i>
               <h6 className="fw-semibold text-slate-700">No Quotations Found</h6>
               <p className="text-xs text-slate-500 mb-0">
-                {selectedRfqId !== 'all' ? 'Assigned vendors have not submitted bids for this RFQ yet.' : 'No vendor quotations found matching current filters.'}
+                {selectedRfqId !== 'all'
+                  ? 'Assigned vendors have not submitted bids for this RFQ yet. Winner selection is disabled.'
+                  : 'No vendor quotations match the current filters.'}
               </p>
             </div>
           ) : (
             <div className="table-responsive">
-              <table className="table table-hover align-middle mb-0">
-                <thead className="table-light text-uppercase text-slate-650 font-mono" style={{ fontSize: '0.75rem' }}>
+              <table className="table table-hover align-middle mb-0" style={{ fontSize: '0.875rem' }}>
+                <thead
+                  className="text-uppercase text-slate-600"
+                  style={{ fontSize: '0.72rem', letterSpacing: '0.04em', background: '#f1f5f9' }}
+                >
                   <tr>
-                    <th className="ps-4">RFQ Code & Title</th>
-                    <th>Vendor Name</th>
-                    <th className="text-end">Unit Price</th>
-                    <th className="text-center">Qty</th>
-                    <th className="text-end">Total Price</th>
-                    <th>Delivery Time</th>
-                    <th>Warranty</th>
-                    <th>Submitted On</th>
-                    <th>Status</th>
-                    <th className="text-center pe-4">Action</th>
+                    {selectedRfqId === 'all' && <th className="ps-4 py-3">RFQ</th>}
+                    <th className="ps-4 py-3">Vendor Name</th>
+                    <th className="py-3">Company Name</th>
+                    <th className="text-end py-3">Quoted Price</th>
+                    <th className="text-center py-3">Qty</th>
+                    <th className="text-end py-3">Total Price</th>
+                    <th className="py-3">Delivery Time</th>
+                    <th className="py-3">Warranty</th>
+                    <th className="py-3">Remarks</th>
+                    <th className="py-3">Submission Date</th>
+                    <th className="py-3">Status</th>
+                    <th className="text-center pe-4 py-3">Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {quotations.map((q) => {
-                    const isWinner = q.status === 'accepted'
+                  {displayQuotations.map((q) => {
+                    const isWinner  = q.status === 'accepted' || q.status === 'selected'
                     const isRejected = q.status === 'rejected'
+                    const eligible  = canSelectWinner(q)
 
                     return (
-                      <tr key={q.id} className={isWinner ? 'table-success' : isRejected ? 'table-light opacity-75' : ''}>
-                        <td className="ps-4">
-                          <div className="fw-bold text-slate-800">{q.rfq_number || `RFQ #${q.rfq}`}</div>
-                          <div className="text-xs text-slate-500">{q.rfq_title}</div>
+                      <tr
+                        key={q.id}
+                        className={isWinner ? 'table-success' : isRejected ? 'table-light opacity-75' : ''}
+                      >
+                        {selectedRfqId === 'all' && (
+                          <td className="ps-4">
+                            <div className="fw-bold small text-slate-800">{q.rfq_number || `RFQ #${q.rfq}`}</div>
+                            <div className="text-xs text-slate-500">{q.rfq_title}</div>
+                          </td>
+                        )}
+
+                        {/* Vendor username */}
+                        <td className={`${selectedRfqId !== 'all' ? 'ps-4' : ''} fw-semibold text-slate-800`}>
+                          {q.vendor_username || '—'}
                         </td>
+
+                        {/* Company name */}
                         <td className="fw-bold text-brand-700">
-                          {q.vendor_name || 'Vendor'}
+                          {q.vendor_name || '—'}
                         </td>
+
+                        {/* Unit price */}
                         <td className="text-end font-mono">
                           {fmtCurrency(q.unit_price)}
                         </td>
-                        <td className="text-center font-mono">
-                          {q.quantity}
-                        </td>
-                        <td className="text-end fw-extrabold text-slate-900 font-mono">
+
+                        {/* Qty */}
+                        <td className="text-center font-mono">{q.quantity}</td>
+
+                        {/* Total price */}
+                        <td className="text-end fw-bold font-mono text-slate-900">
                           {fmtCurrency(q.total_price)}
                         </td>
-                        <td className="text-slate-700 text-sm">
-                          {q.delivery_time || '—'}
+
+                        {/* Delivery time */}
+                        <td>{q.delivery_time || '—'}</td>
+
+                        {/* Warranty */}
+                        <td>{q.warranty || '—'}</td>
+
+                        {/* Notes / Remarks */}
+                        <td
+                          className="text-muted small"
+                          style={{ maxWidth: 180, whiteSpace: 'normal', wordBreak: 'break-word' }}
+                        >
+                          {q.notes || '—'}
                         </td>
-                        <td className="text-slate-700 text-sm">
-                          {q.warranty || '—'}
-                        </td>
-                        <td className="text-slate-500 text-xs">
+
+                        {/* Submission date */}
+                        <td className="text-xs text-slate-500">
                           {fmtDate(q.submitted_at || q.created_at)}
                         </td>
+
+                        {/* Status badge */}
                         <td>
                           {isWinner ? (
-                            <span className="badge bg-success px-2.5 py-1 text-uppercase">
-                              <i className="bi bi-trophy-fill me-1"></i> Selected Winner
+                            <span className="badge bg-success px-2 py-1">
+                              <i className="bi bi-trophy-fill me-1"></i> Winner
                             </span>
                           ) : isRejected ? (
-                            <span className="badge bg-danger px-2.5 py-1 text-uppercase">
-                              <i className="bi bi-x-circle me-1"></i> Rejected
-                            </span>
+                            <span className="badge bg-danger px-2 py-1">Rejected</span>
                           ) : (
-                            <span className="badge bg-warning text-dark px-2.5 py-1 text-uppercase">
+                            <span className="badge bg-warning text-dark px-2 py-1 text-uppercase">
                               {q.status}
                             </span>
                           )}
                         </td>
+
+                        {/* Action */}
                         <td className="text-center pe-4">
                           {isWinner ? (
+                            /* Generate PO — unchanged existing workflow */
                             <button
                               className="btn btn-sm btn-success fw-bold px-3 shadow-sm d-inline-flex align-items-center gap-1"
                               onClick={async () => {
                                 try {
                                   const po = await purchaseOrderService.createPurchaseOrder({ quotation: q.id })
-                                  setActionSuccessMsg(`Purchase Order ${po.poNumber} generated successfully and routed to Manager for approval!`)
-                                  fetchQuotations()
+                                  setActionSuccessMsg(
+                                    `Purchase Order ${po.poNumber} generated and sent to Manager for approval!`
+                                  )
+                                  fetchData()
                                 } catch (err) {
-                                  alert(err?.response?.data?.quotation?.[0] || err?.response?.data?.detail || 'Failed to generate Purchase Order.')
+                                  alert(
+                                    err?.response?.data?.quotation?.[0] ||
+                                    err?.response?.data?.detail ||
+                                    'Failed to generate Purchase Order.'
+                                  )
                                 }
                               }}
                             >
                               <i className="bi bi-file-earmark-plus"></i> Generate PO
                             </button>
-                          ) : (
+                          ) : eligible ? (
                             <button
                               className="btn btn-sm btn-primary fw-semibold px-3 shadow-sm"
                               onClick={() => setSelectedQuoteForWinner(q)}
                             >
                               Select Winner
                             </button>
+                          ) : winnerSelected ? (
+                            <span className="text-muted small">—</span>
+                          ) : isRejected ? (
+                            <span className="text-muted small">—</span>
+                          ) : (
+                            <span className="text-muted small">Not submitted</span>
                           )}
                         </td>
                       </tr>
@@ -307,12 +433,21 @@ export default function QuotationsPage() {
         </div>
       </div>
 
-      {/* Confirmation Modal */}
+      {/* Winner Confirmation Modal */}
       {selectedQuoteForWinner && (
-        <div className="modal fade show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }} tabIndex={-1}>
+        <div
+          className="modal fade show d-block"
+          style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+        >
           <div className="modal-dialog modal-dialog-centered">
             <div className="modal-content shadow-lg border-0">
-              <div className="modal-header bg-slate-900 text-white">
+              <div
+                className="modal-header text-white"
+                style={{ background: 'linear-gradient(135deg,#1e293b 0%,#334155 100%)' }}
+              >
                 <h5 className="modal-title fw-bold">
                   <i className="bi bi-trophy-fill me-2 text-warning"></i> Confirm Winner Selection
                 </h5>
@@ -321,32 +456,49 @@ export default function QuotationsPage() {
                   className="btn-close btn-close-white"
                   onClick={() => setSelectedQuoteForWinner(null)}
                   disabled={isSubmittingWinner}
-                ></button>
+                />
               </div>
 
               <div className="modal-body p-4">
                 <p className="text-slate-700 mb-3">
-                  Are you sure you want to select <strong>{selectedQuoteForWinner.vendor_name}</strong>'s proposal as the winning quotation for <strong>{selectedQuoteForWinner.rfq_number || `RFQ #${selectedQuoteForWinner.rfq}`}</strong>?
+                  Select <strong>{selectedQuoteForWinner.vendor_name}</strong>'s proposal as the
+                  winning quotation for{' '}
+                  <strong>
+                    {selectedQuoteForWinner.rfq_number ||
+                      activeRfqDetail?.rfq_number ||
+                      `RFQ #${selectedQuoteForWinner.rfq}`}
+                  </strong>?
                 </p>
 
-                <div className="bg-light p-3 rounded-lg border mb-3">
-                  <div className="d-flex justify-content-between mb-1">
-                    <span className="text-muted text-xs">Winning Vendor:</span>
-                    <strong className="text-slate-800">{selectedQuoteForWinner.vendor_name}</strong>
+                <div className="bg-light p-3 rounded border mb-3">
+                  <div className="d-flex justify-content-between mb-2">
+                    <span className="text-muted small">Winning Vendor</span>
+                    <strong>{selectedQuoteForWinner.vendor_name}</strong>
                   </div>
-                  <div className="d-flex justify-content-between mb-1">
-                    <span className="text-muted text-xs">Quotation Amount:</span>
-                    <strong className="text-success font-mono">{fmtCurrency(selectedQuoteForWinner.total_price)}</strong>
+                  <div className="d-flex justify-content-between mb-2">
+                    <span className="text-muted small">Total Price</span>
+                    <strong className="text-success font-mono">
+                      {fmtCurrency(selectedQuoteForWinner.total_price)}
+                    </strong>
                   </div>
-                  <div className="d-flex justify-content-between mb-1">
-                    <span className="text-muted text-xs">Delivery Commitment:</span>
-                    <span className="text-slate-700">{selectedQuoteForWinner.delivery_time || '—'}</span>
+                  <div className="d-flex justify-content-between mb-2">
+                    <span className="text-muted small">Delivery Time</span>
+                    <span>{selectedQuoteForWinner.delivery_time || '—'}</span>
+                  </div>
+                  <div className="d-flex justify-content-between">
+                    <span className="text-muted small">Warranty</span>
+                    <span>{selectedQuoteForWinner.warranty || '—'}</span>
                   </div>
                 </div>
 
-                <div className="alert alert-warning text-xs mb-0">
+                <div className="alert alert-warning text-xs mb-0 py-2">
                   <i className="bi bi-exclamation-triangle-fill me-1"></i>
-                  <strong>Automated Workflow Action:</strong> Marking this quotation as <strong>Selected</strong> will automatically mark all other competing vendor quotations for this RFQ as <strong>Rejected</strong>, and advance the RFQ status to <strong>APPROVED</strong>.
+                  <strong>This will:</strong>
+                  <ul className="mb-0 mt-1 ps-3">
+                    <li>Mark this quotation as <strong>Selected (Winner)</strong></li>
+                    <li>Mark all other quotations for this RFQ as <strong>Rejected</strong></li>
+                    <li>Advance the RFQ status to <strong>APPROVED</strong></li>
+                  </ul>
                 </div>
               </div>
 
@@ -357,12 +509,22 @@ export default function QuotationsPage() {
                 >
                   Cancel
                 </SecondaryButton>
-                <PrimaryButton
+                <button
+                  className="btn btn-success btn-sm fw-bold px-4"
                   onClick={handleSelectWinnerConfirm}
                   disabled={isSubmittingWinner}
                 >
-                  {isSubmittingWinner ? 'Processing...' : 'Confirm Winner Selection'}
-                </PrimaryButton>
+                  {isSubmittingWinner ? (
+                    <>
+                      <span className="spinner-border spinner-border-sm me-1" role="status" />
+                      Processing…
+                    </>
+                  ) : (
+                    <>
+                      <i className="bi bi-trophy-fill me-1"></i> Confirm Winner
+                    </>
+                  )}
+                </button>
               </div>
             </div>
           </div>

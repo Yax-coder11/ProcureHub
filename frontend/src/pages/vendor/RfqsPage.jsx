@@ -335,10 +335,14 @@ export default function RfqsPage() {
                         <SecondaryButton size="sm" onClick={() => setSelectedRfqId(row.id)}>
                           View Details
                         </SecondaryButton>
-                        {row.status === 'assigned' && (
+                        {(!row.my_quotation_status || row.my_quotation_status === 'draft') ? (
                           <PrimaryButton size="sm" onClick={() => navigate(`/vendor/quotations?rfq_id=${row.id}`)}>
                             Submit Quotation
                           </PrimaryButton>
+                        ) : (
+                          <SecondaryButton size="sm" onClick={() => navigate(`/vendor/quotations?rfq_id=${row.id}`)}>
+                            View Quotation
+                          </SecondaryButton>
                         )}
                       </div>
                     ),

@@ -30,6 +30,7 @@ const STATUS_PALETTE = {
   submitted:          'primary',
   under_review:       'info',
   accepted:           'success',
+  selected:           'success',
 
   // Purchase Order
   pending_approval:   'warning',

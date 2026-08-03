@@ -127,7 +127,7 @@ export function QuotationTable({
         cell: (info) => {
           const status = info.getValue();
           let variant: 'success' | 'warning' | 'danger' | 'default' | 'info' = 'default';
-          if (status === 'accepted') variant = 'success';
+          if (status === 'accepted' || status === 'selected') variant = 'success';
           if (status === 'submitted') variant = 'info';
           if (status === 'draft') variant = 'default';
           if (status === 'rejected') variant = 'danger';

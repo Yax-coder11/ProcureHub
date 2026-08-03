@@ -10,6 +10,7 @@ import { PrimaryButton, SecondaryButton } from '../../components/ui/Buttons'
 import { rfqService } from '../../services/rfqService'
 import { quotationService } from '../../services/quotationService'
 import apiClient from '../../api/apiClient'
+import QuotationComparisonModal from '../../components/quotations/QuotationComparisonModal'
 
 export default function RfqsPage() {
   // Page / List View State
@@ -46,6 +47,27 @@ export default function RfqsPage() {
 
   const [activeVendors, setActiveVendors] = useState([])
   const [vendorsLoading, setVendorsLoading] = useState(false)
+
+  // ── Comparison Modal state ──────────────────────────────────────────
+  const [compareRfq, setCompareRfq] = useState(null)   // { id, rfq_number, title } | null
+
+  const handleOpenComparison = (rfq) => {
+    setCompareRfq({ id: rfq.id, rfq_number: rfq.rfq_number, title: rfq.title })
+  }
+
+  const handleCloseComparison = () => {
+    setCompareRfq(null)
+  }
+
+  const handleWinnerSelected = () => {
+    // Refresh the RFQ list so the status badge updates
+    fetchRfqs()
+    // If the detail panel is open for the same RFQ, refresh it too
+    if (selectedRfqId && compareRfq && selectedRfqId === compareRfq.id) {
+      fetchRfqDetailAndQuotations(selectedRfqId)
+    }
+  }
+  // ── End Comparison Modal state ──────────────────────────────────────
 
   // Create/Edit form states
   const [showFormModal, setShowFormModal] = useState(false)
@@ -290,6 +312,7 @@ export default function RfqsPage() {
   // Render Detailed View
   if (selectedRfqId) {
     return (
+      <>
       <PageShell
         breadcrumbItems={[
           { label: 'Home', href: '/procurement/dashboard' },
@@ -305,6 +328,14 @@ export default function RfqsPage() {
             </SecondaryButton>
             {detailRfq && (
               <>
+                {['quoted', 'comparison_pending', 'assigned', 'approved'].includes(detailRfq.status) && (
+                  <button
+                    className="btn btn-primary btn-sm fw-semibold d-inline-flex align-items-center gap-1"
+                    onClick={() => handleOpenComparison(detailRfq)}
+                  >
+                    <i className="bi bi-bar-chart-line"></i> Compare Quotations
+                  </button>
+                )}
                 <SecondaryButton onClick={() => handleOpenForm(detailRfq)}>
                   Edit RFQ
                 </SecondaryButton>
@@ -367,7 +398,7 @@ export default function RfqsPage() {
                         </thead>
                         <tbody>
                           {quotations.map((q) => {
-                            const isWinner = q.status === 'accepted'
+                            const isWinner = q.status === 'accepted' || q.status === 'selected'
                             const isRejected = q.status === 'rejected'
                             return (
                               <tr key={q.id} className={isWinner ? 'table-success' : isRejected ? 'table-light opacity-75' : ''}>
@@ -479,12 +510,26 @@ export default function RfqsPage() {
             </div>
           </div>
         ) : null}
+
       </PageShell>
+
+      {/* Comparison Modal — rendered outside PageShell so it overlays everything */}
+      {compareRfq && (
+        <QuotationComparisonModal
+          rfqId={compareRfq.id}
+          rfqNumber={compareRfq.rfq_number}
+          rfqTitle={compareRfq.title}
+          onClose={handleCloseComparison}
+          onWinnerSelected={handleWinnerSelected}
+        />
+      )}
+    </>
     )
   }
 
   // Render List View
   return (
+    <>
     <PageShell
       breadcrumbItems={[{ label: 'Home', href: '/procurement/dashboard' }, { label: 'RFQ Sourcing' }]}
       title="RFQ Management"
@@ -613,7 +658,18 @@ export default function RfqsPage() {
                     key: 'actions',
                     label: 'Actions',
                     render: (row) => (
-                      <div className="d-flex gap-1 justify-content-end">
+                      <div className="d-flex gap-1 justify-content-end flex-wrap">
+                        {/* Compare Quotations — visible when vendors have submitted */}
+                        {['quoted', 'comparison_pending', 'assigned', 'approved'].includes(row.status) && (
+                          <button
+                            className="btn btn-sm btn-outline-primary fw-semibold"
+                            title="Compare vendor quotations and select winner"
+                            onClick={() => handleOpenComparison(row)}
+                          >
+                            <i className="bi bi-bar-chart-line me-1"></i>
+                            Compare
+                          </button>
+                        )}
                         <SecondaryButton size="sm" onClick={() => setSelectedRfqId(row.id)}>
                           View Details
                         </SecondaryButton>
@@ -819,5 +875,17 @@ export default function RfqsPage() {
         </div>
       )}
     </PageShell>
+
+    {/* Comparison Modal — rendered outside PageShell for full overlay */}
+    {compareRfq && (
+      <QuotationComparisonModal
+        rfqId={compareRfq.id}
+        rfqNumber={compareRfq.rfq_number}
+        rfqTitle={compareRfq.title}
+        onClose={handleCloseComparison}
+        onWinnerSelected={handleWinnerSelected}
+      />
+    )}
+  </>
   )
 }

@@ -796,7 +796,7 @@ class VendorQuotationListCreateView(generics.ListCreateAPIView):
         if not rfq.assigned_vendors.filter(id=vendor.id).exists():
             raise drf_serializers.ValidationError({"rfq": "This RFQ is not assigned to your account."})
             
-        # Check if already submitted
+        # Check if already submitted for this vendor and RFQ combination
         if Quotation.objects.filter(rfq=rfq, vendor=vendor).exists():
             raise drf_serializers.ValidationError({"rfq": "You have already submitted a quotation for this RFQ."})
             
@@ -806,11 +806,6 @@ class VendorQuotationListCreateView(generics.ListCreateAPIView):
             raise drf_serializers.ValidationError({"rfq": "The deadline for this RFQ has already passed."})
 
         serializer.save(vendor=vendor)
-        
-        # Auto advance RFQ status to quoted if status is assigned
-        if rfq.status == "assigned":
-            rfq.status = "quoted"
-            rfq.save(update_fields=["status", "updated_at"])
 
 
 class VendorQuotationDetailView(generics.RetrieveUpdateDestroyAPIView):
@@ -844,10 +839,6 @@ class VendorQuotationDetailView(generics.RetrieveUpdateDestroyAPIView):
                 raise drf_serializers.ValidationError({"detail": f"Cannot update quotation once it is {instance.status.upper()}."})
                 
             serializer.save()
-            # If status becomes submitted, update RFQ status to 'quoted'
-            if serializer.validated_data.get("status") == "submitted" and rfq.status == "assigned":
-                rfq.status = "quoted"
-                rfq.save(update_fields=["status", "updated_at"])
         else:
             # procurement / admin can update status
             serializer.save()
@@ -871,7 +862,8 @@ class VendorQuotationStatsView(generics.GenericAPIView):
             "total": qs.count(),
             "draft": qs.filter(status="draft").count(),
             "submitted": qs.filter(status="submitted").count(),
-            "accepted": qs.filter(status="accepted").count(),
+            "selected": qs.filter(status="selected").count(),
+            "accepted": qs.filter(status__in=["accepted", "selected"]).count(),
             "rejected": qs.filter(status="rejected").count()
         })
 
@@ -883,7 +875,7 @@ class SelectWinningQuotationView(generics.GenericAPIView):
         user = request.user
         if user.role not in ["procurement_officer", "manager", "admin"]:
             raise PermissionDenied("Only procurement officers, managers, or admins can select a winning quotation.")
-        
+
         from django.shortcuts import get_object_or_404
         from django.db import transaction
         from django.utils import timezone
@@ -891,38 +883,96 @@ class SelectWinningQuotationView(generics.GenericAPIView):
         quotation = get_object_or_404(Quotation, pk=pk)
         rfq = quotation.rfq
 
+        # Guard: only submitted quotations can be selected as winner
+        if quotation.status not in ["submitted", "under_review"]:
+            return Response(
+                {"detail": f"Cannot select a winner from a quotation with status '{quotation.status}'. Only submitted quotations are eligible."},
+                status=400,
+            )
+
+        # Guard: block if a different winner has already been finalised
+        existing_selected = (
+            Quotation.objects.filter(rfq=rfq, status__in=["selected", "accepted"])
+            .exclude(pk=quotation.pk)
+            .first()
+        )
+        if existing_selected:
+            return Response(
+                {"detail": f"A winning quotation (ID: {existing_selected.id}, Vendor: {existing_selected.vendor.company_name}) has already been finalised for this RFQ. Reset the selection before choosing a new winner."},
+                status=400,
+            )
+
         with transaction.atomic():
-            # Mark selected quotation as accepted
-            quotation.status = "accepted"
+            # Mark this quotation as the selected winner
+            quotation.status = "selected"
             if not quotation.submitted_at:
                 quotation.submitted_at = timezone.now()
             quotation.save(update_fields=["status", "submitted_at", "updated_at"])
 
-            # Mark all other quotations for this RFQ as rejected
-            Quotation.objects.filter(rfq=rfq).exclude(id=quotation.id).update(status="rejected", updated_at=timezone.now())
+            # Reject every other quotation for this RFQ
+            Quotation.objects.filter(rfq=rfq).exclude(id=quotation.id).update(
+                status="rejected", updated_at=timezone.now()
+            )
 
-            # Update RFQ status to approved
+            # Advance the RFQ status to approved
             rfq.status = "approved"
             rfq.save(update_fields=["status", "updated_at"])
-
-            # Automatically ensure a Purchase Order exists in pending_approval for Manager Review
-            po, created = PurchaseOrder.objects.get_or_create(
-                rfq=rfq,
-                vendor=quotation.vendor,
-                defaults={
-                    "created_by": user,
-                    "total_amount": quotation.total_price,
-                    "status": "pending_approval"
-                }
-            )
 
         return Response({
             "detail": f"Quotation {quotation.id} selected as winner. RFQ {rfq.rfq_number} updated to APPROVED.",
             "quotation_id": quotation.id,
             "rfq_id": rfq.id,
             "rfq_number": rfq.rfq_number,
-            "rfq_status": rfq.status
+            "rfq_status": rfq.status,
+            "vendor_name": quotation.vendor.company_name,
+            "total_price": str(quotation.total_price),
         }, status=200)
+
+
+class RFQQuotationComparisonView(generics.GenericAPIView):
+    """
+    GET /dashboard/rfqs/<rfq_pk>/compare-quotations/
+    Returns only SUBMITTED quotations for a given RFQ so the Procurement Officer
+    can perform a side-by-side comparison and select a winner.
+    Accessible to procurement_officer, manager, and admin only.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, rfq_pk, *args, **kwargs):
+        user = request.user
+        if user.role not in ["procurement_officer", "manager", "admin"]:
+            raise PermissionDenied("Only procurement officers, managers, or admins can compare quotations.")
+
+        from django.shortcuts import get_object_or_404
+        rfq = get_object_or_404(RFQ, pk=rfq_pk)
+
+        # Validate that only quotations belonging to this RFQ are returned
+        quotations = (
+            Quotation.objects.filter(rfq=rfq, status__in=["submitted", "under_review", "selected", "accepted", "rejected"])
+            .select_related("rfq", "vendor")
+            .order_by("total_price")
+        )
+
+        serializer = QuotationSerializer(quotations, many=True, context={"request": request})
+
+        # Determine winner lock state
+        winner = quotations.filter(status__in=["selected", "accepted"]).first()
+
+        return Response({
+            "rfq": {
+                "id": rfq.id,
+                "rfq_number": rfq.rfq_number,
+                "title": rfq.title,
+                "status": rfq.status,
+                "category": rfq.category,
+                "deadline": str(rfq.deadline) if rfq.deadline else None,
+            },
+            "quotations": serializer.data,
+            "submitted_count": quotations.filter(status__in=["submitted", "under_review"]).count(),
+            "winner_selected": winner is not None,
+            "winner_quotation_id": winner.id if winner else None,
+            "winner_vendor_name": winner.vendor.company_name if winner else None,
+        })
 
 
 class PurchaseOrderListCreateView(generics.ListCreateAPIView):
@@ -982,8 +1032,8 @@ class PurchaseOrderListCreateView(generics.ListCreateAPIView):
             except (Quotation.DoesNotExist, ValueError):
                 raise drf_serializers.ValidationError({"quotation": "Selected quotation does not exist."})
 
-            if quotation.status != "accepted":
-                raise drf_serializers.ValidationError({"quotation": f"Cannot generate Purchase Order for quotation with status '{quotation.status}'. Only selected/accepted winning quotations are eligible."})
+            if quotation.status not in ["selected", "accepted"]:
+                raise drf_serializers.ValidationError({"quotation": f"Cannot generate Purchase Order for quotation with status '{quotation.status}'. Only selected winning quotations are eligible."})
 
             serializer.save(
                 created_by=user,
@@ -999,15 +1049,15 @@ class PurchaseOrderListCreateView(generics.ListCreateAPIView):
             except (RFQ.DoesNotExist, ValueError):
                 raise drf_serializers.ValidationError({"rfq": "Selected RFQ does not exist."})
 
-            accepted_quotation = Quotation.objects.filter(rfq=rfq, status="accepted").first()
-            if not accepted_quotation:
+            selected_quotation = Quotation.objects.filter(rfq=rfq, status__in=["selected", "accepted"]).first()
+            if not selected_quotation:
                 raise drf_serializers.ValidationError({"rfq": "Purchase Order can only be generated for RFQs with a selected/winning quotation."})
 
             serializer.save(
                 created_by=user,
                 rfq=rfq,
-                vendor=accepted_quotation.vendor,
-                total_amount=accepted_quotation.total_price,
+                vendor=selected_quotation.vendor,
+                total_amount=selected_quotation.total_price,
                 status="pending_approval"
             )
         else:
@@ -1091,24 +1141,89 @@ class RejectPurchaseOrderView(generics.GenericAPIView):
 
         from django.shortcuts import get_object_or_404
         from django.db import transaction
-        from django.utils import timezone
+
+        rejection_reason = request.data.get("rejection_reason", "").strip()
+        if not rejection_reason:
+            return Response(
+                {"detail": "Rejection reason / remarks are required. Please explain why this PO is being rejected."},
+                status=400,
+            )
 
         po = get_object_or_404(PurchaseOrder, pk=pk)
+
+        if po.status != "pending_approval":
+            return Response(
+                {"detail": f"Only Purchase Orders in 'Pending Approval' state can be rejected. Current status: {po.status}."},
+                status=400,
+            )
 
         with transaction.atomic():
             po.status = "rejected"
             po.approved_by = user
-            po.save(update_fields=["status", "approved_by", "updated_at"])
-
-            if po.rfq:
-                rfq = po.rfq
-                # Mark RFQ as Needs Review / Rejected (returning to Procurement Officer)
-                rfq.status = "rejected"
-                rfq.save(update_fields=["status", "updated_at"])
+            po.rejection_reason = rejection_reason
+            # Preserve the PO's rfq link — do NOT change RFQ or quotation status.
+            # The quotation winner is already selected. Only this PO needs to be
+            # fixed and resubmitted by the Procurement Officer.
+            po.save(update_fields=["status", "approved_by", "rejection_reason", "updated_at"])
 
         return Response({
-            "detail": f"Purchase Order {po.po_number} has been REJECTED.",
-            "po": PurchaseOrderSerializer(po).data
+            "detail": f"Purchase Order {po.po_number} has been REJECTED. The Procurement Officer has been notified and can edit and resubmit.",
+            "po": PurchaseOrderSerializer(po).data,
+        }, status=200)
+
+
+class ResubmitPurchaseOrderView(generics.GenericAPIView):
+    """
+    Allows a Procurement Officer to update notes/amount on a rejected PO
+    and resubmit it for Manager approval without touching RFQ / quotation data.
+    PATCH /dashboard/purchase-orders/<pk>/resubmit/
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def patch(self, request, pk, *args, **kwargs):
+        user = request.user
+        if user.role not in ["procurement_officer", "admin"]:
+            raise PermissionDenied("Only Procurement Officers or admins can resubmit Purchase Orders.")
+
+        from django.shortcuts import get_object_or_404
+
+        po = get_object_or_404(PurchaseOrder, pk=pk)
+
+        # Only rejected POs may be edited and resubmitted
+        if po.status != "rejected":
+            return Response(
+                {"detail": f"Only rejected Purchase Orders can be resubmitted. Current status: {po.status}."},
+                status=400,
+            )
+
+        # Officers may only resubmit their own POs
+        if user.role == "procurement_officer" and po.created_by != user:
+            raise PermissionDenied("You can only resubmit Purchase Orders you created.")
+
+        # Allow updating notes and, optionally, total_amount
+        notes = request.data.get("notes")
+        total_amount = request.data.get("total_amount")
+
+        update_fields = ["status", "rejection_reason", "updated_at"]
+        po.status = "pending_approval"
+        po.rejection_reason = ""   # clear the rejection remark on resubmit
+
+        if notes is not None:
+            po.notes = notes
+            update_fields.append("notes")
+
+        if total_amount is not None:
+            try:
+                po.total_amount = total_amount
+                update_fields.append("total_amount")
+            except (ValueError, TypeError):
+                return Response({"detail": "Invalid total_amount value."}, status=400)
+
+        po.save(update_fields=update_fields)
+
+        return Response({
+            "detail": f"Purchase Order {po.po_number} has been resubmitted for Manager approval.",
+            "po": PurchaseOrderSerializer(po).data,
         }, status=200)
 
 

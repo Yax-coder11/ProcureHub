@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
@@ -77,20 +78,27 @@ class LoginSerializer(TokenObtainPairSerializer):
         return token
 
     def validate(self, attrs):
-        username = attrs.get("username")
+        raw_username = (attrs.get("username") or "").strip()
         password = attrs.get("password")
 
-        if not username or not password:
+        if not raw_username or not password:
             raise serializers.ValidationError({"detail": "Username and password are required."})
 
-        user = User.objects.filter(username=username).first()
+        # Match against username OR email (case-insensitive)
+        user = User.objects.filter(
+            Q(username__iexact=raw_username) | Q(email__iexact=raw_username)
+        ).first()
+
         if not user:
             raise serializers.ValidationError({"detail": "Invalid username or password."})
 
         if not user.check_password(password):
             raise serializers.ValidationError({"detail": "Invalid username or password."})
 
-        data = super().validate({"username": username, "password": password})
+        if not user.is_active:
+            raise serializers.ValidationError({"detail": "User account is inactive."})
+
+        data = super().validate({"username": user.username, "password": password})
         data["user"] = UserSerializer(user).data
         return data
 
