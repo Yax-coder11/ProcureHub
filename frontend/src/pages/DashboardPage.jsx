@@ -182,7 +182,7 @@ function DashboardPage() {
           <QuickActions actions={quickActions} />
 
           {/* Live Dynamic Analytics Charts */}
-          <UniversalDashboardCharts charts={charts} isLoading={loading} />
+          <UniversalDashboardCharts charts={charts} isLoading={loading} role={role} />
 
           {showActivity && (
             <div className="card shadow-sm border-0">

@@ -64,11 +64,10 @@ function LoginPage() {
         {error && <div className="alert alert-danger py-2">{error}</div>}
 
         <div className="mb-3">
-          <label className="form-label fw-medium">Username or Email Address</label>
+          <label className="form-label fw-medium">Username</label>
           <input
             className="form-control"
             name="username"
-            placeholder="e.g. admin or admin@procurehub.com"
             value={form.username}
             onChange={handleChange}
             autoComplete="username"

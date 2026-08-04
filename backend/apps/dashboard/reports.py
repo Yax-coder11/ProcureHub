@@ -205,6 +205,45 @@ def get_payment_report_df():
     return df
 
 
+def get_vendor_monthly_earnings_df(vendor_id):
+    """
+    Vendor-scoped monthly earnings trajectory.
+    Aggregates paid invoices by month for the given vendor.
+    Returns columns: month, total_earnings, invoice_count
+    """
+    inv_qs = Invoice.objects.filter(vendor_id=vendor_id).values(
+        'created_at', 'amount', 'status'
+    )
+    inv_df = pd.DataFrame(list(inv_qs))
+
+    if inv_df.empty:
+        return pd.DataFrame(columns=['month', 'total_earnings', 'invoice_count'])
+
+    inv_df['month'] = pd.to_datetime(inv_df['created_at']).dt.strftime('%Y-%m')
+    inv_df['amount'] = inv_df['amount'].astype(float)
+
+    # All invoices per month (any status) for submitted count
+    all_monthly = inv_df.groupby('month').agg(
+        invoice_count=('amount', 'count'),
+        total_billed=('amount', 'sum'),
+    ).reset_index()
+
+    # Paid invoices per month
+    paid_df = inv_df[inv_df['status'] == 'paid']
+    if not paid_df.empty:
+        paid_monthly = paid_df.groupby('month').agg(
+            total_earnings=('amount', 'sum'),
+        ).reset_index()
+        monthly_df = pd.merge(all_monthly, paid_monthly, on='month', how='left')
+    else:
+        monthly_df = all_monthly.copy()
+        monthly_df['total_earnings'] = 0.0
+
+    monthly_df['total_earnings'] = monthly_df['total_earnings'].fillna(0.0).round(2)
+    monthly_df['total_billed'] = monthly_df['total_billed'].fillna(0.0).round(2)
+    return monthly_df.sort_values('month')
+
+
 def get_monthly_spending_df():
     """
     Pandas calculation for Monthly Spending trajectory:

@@ -71,7 +71,12 @@ QUICK_ACTIONS_CONFIG = {
 
 def _build_charts_data(user):
     from django.db import models as db_models
-    
+
+    if user.role == "vendor":
+        return _build_vendor_charts_data(user)
+
+    # ── Procurement Officer / Manager / Admin charts (system-wide) ──────────
+
     # 1. RFQ Status distribution
     rfq_counts = RFQ.objects.values("status").annotate(count=db_models.Count("id"))
     rfq_status_dict = {item["status"]: item["count"] for item in rfq_counts}
@@ -105,6 +110,89 @@ def _build_charts_data(user):
         "payment_status": pay_status_dict,
         "monthly_spending": monthly_spending_records,
         "vendor_performance": top_vendors_records,
+    }
+
+
+def _build_vendor_charts_data(user):
+    """
+    Returns chart data scoped exclusively to the logged-in vendor.
+    All queries are filtered by the vendor's profile — no system-wide data leaks.
+    """
+    from django.db import models as db_models
+
+    # Resolve vendor profile (auto-create if missing, same as _build_vendor)
+    try:
+        vendor = user.vendor_profile
+    except Vendor.DoesNotExist:
+        vendor = Vendor.objects.create(
+            user=user,
+            company_name=user.username.capitalize() + " Company",
+            contact_email=user.email or "vendor@example.com",
+            status="active",
+        )
+
+    # 1. My RFQ Status distribution — only RFQs assigned to this vendor
+    rfq_counts = (
+        RFQ.objects
+        .filter(assigned_vendors=vendor)
+        .values("status")
+        .annotate(count=db_models.Count("id"))
+    )
+    rfq_status_dict = {item["status"]: item["count"] for item in rfq_counts}
+
+    # 2. My Quotation Status distribution
+    quote_counts = (
+        Quotation.objects
+        .filter(vendor=vendor)
+        .values("status")
+        .annotate(count=db_models.Count("id"))
+    )
+    quotation_status_dict = {item["status"]: item["count"] for item in quote_counts}
+
+    # 3. My Purchase Order Status distribution
+    po_counts = (
+        PurchaseOrder.objects
+        .filter(vendor=vendor)
+        .values("status")
+        .annotate(count=db_models.Count("id"))
+    )
+    po_status_dict = {item["status"]: item["count"] for item in po_counts}
+
+    # 4. My Invoice Status distribution
+    inv_counts = (
+        Invoice.objects
+        .filter(vendor=vendor)
+        .values("status")
+        .annotate(count=db_models.Count("id"))
+    )
+    inv_status_dict = {item["status"]: item["count"] for item in inv_counts}
+
+    # 5. My Delivery Status distribution (from POs)
+    delivery_counts = (
+        PurchaseOrder.objects
+        .filter(vendor=vendor)
+        .exclude(status="cancelled")
+        .values("delivery_status")
+        .annotate(count=db_models.Count("id"))
+    )
+    delivery_status_dict = {item["delivery_status"]: item["count"] for item in delivery_counts}
+
+    # 6. My Monthly Earnings (paid invoices grouped by month)
+    try:
+        from .reports import get_vendor_monthly_earnings_df
+        monthly_earnings_records = get_vendor_monthly_earnings_df(vendor.id).to_dict(orient="records")
+    except Exception:
+        monthly_earnings_records = []
+
+    return {
+        "rfq_status": rfq_status_dict,
+        "quotation_status": quotation_status_dict,
+        "po_status": po_status_dict,
+        "invoice_status": inv_status_dict,
+        "delivery_status": delivery_status_dict,
+        "monthly_earnings": monthly_earnings_records,
+        # Explicitly absent: payment_status, monthly_spending, vendor_performance
+        # Those are system-wide procurement officer metrics, not vendor metrics.
     }
 
 
