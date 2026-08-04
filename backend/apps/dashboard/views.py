@@ -1227,6 +1227,23 @@ class VendorUpdateDeliveryStatusView(generics.GenericAPIView):
                 status=400,
             )
 
+        # Enforce sequence: invoice must exist before marking as shipped
+        if new_delivery_status == "shipped":
+            has_invoice = Invoice.objects.filter(purchase_order=po).exclude(status="cancelled").exists()
+            if not has_invoice:
+                return Response(
+                    {"detail": "An invoice must be generated before the order can be marked as Shipped. Please generate the invoice first."},
+                    status=400,
+                )
+
+        # Enforce sequence: order must be shipped before marking as delivered
+        if new_delivery_status == "delivered":
+            if po.delivery_status != "shipped":
+                return Response(
+                    {"detail": "The order must be marked as Shipped before it can be marked as Delivered."},
+                    status=400,
+                )
+
         po.delivery_status = new_delivery_status
         po.save(update_fields=["delivery_status", "updated_at"])
 
@@ -1373,9 +1390,9 @@ class EligiblePOsForInvoiceView(generics.GenericAPIView):
     """
     Returns Purchase Orders eligible for Invoice generation by Vendor:
       - PO status == 'accepted'
-      - PO delivery_status == 'delivered'
       - Vendor owns the PO
       - No active (non-cancelled) invoice already exists for this PO
+      NOTE: Invoice is generated before shipping in the new workflow sequence.
     """
     permission_classes = [permissions.IsAuthenticated]
 
@@ -1386,9 +1403,9 @@ class EligiblePOsForInvoiceView(generics.GenericAPIView):
                 vendor = user.vendor_profile
             except Vendor.DoesNotExist:
                 return Response([])
-            qs = PurchaseOrder.objects.filter(vendor=vendor, status="accepted", delivery_status="delivered")
+            qs = PurchaseOrder.objects.filter(vendor=vendor, status="accepted")
         else:
-            qs = PurchaseOrder.objects.filter(status="accepted", delivery_status="delivered")
+            qs = PurchaseOrder.objects.filter(status="accepted")
 
         # Exclude POs that already have active (non-cancelled) invoices
         active_invoiced_po_ids = Invoice.objects.exclude(status="cancelled").values_list("purchase_order_id", flat=True)
@@ -1503,19 +1520,54 @@ class PayInvoiceView(generics.GenericAPIView):
             raise PermissionDenied("Only procurement officers, managers, or admins can mark invoices as paid.")
 
         from django.shortcuts import get_object_or_404
+        from django.utils import timezone
+
         invoice = get_object_or_404(Invoice, pk=pk)
 
-        invoice.status = "paid"
-        invoice.save(update_fields=["status", "updated_at"])
+        # Allow payment for pending_payment, verified, or partially_paid invoices
+        payable_statuses = ["pending_payment", "verified", "partially_paid", "submitted", "pending"]
+        if invoice.status == "paid":
+            return Response(
+                {"detail": "Invoice is already marked as paid."},
+                status=400,
+            )
+        if invoice.status not in payable_statuses:
+            return Response(
+                {"detail": f"Invoice cannot be marked as paid from status '{invoice.status}'. It must be in: {', '.join(payable_statuses)}."},
+                status=400,
+            )
 
+        now = timezone.now()
+        payment_date_str = now.date().isoformat()
+
+        # Create a Payment record so the payment trail is tracked
+        Payment.objects.create(
+            invoice=invoice,
+            amount=invoice.amount,
+            payment_date=now.date(),
+            payment_method=request.data.get("payment_method", "bank_transfer"),
+            transaction_id=request.data.get("transaction_id", ""),
+            remarks=request.data.get("remarks", f"Marked as paid by {user.username}"),
+            created_by=user,
+            status="completed",
+        )
+        # Payment.save() auto-updates invoice.status to "paid" and closes the PO.
+        # But we also set payment_date on the invoice directly for quick retrieval.
+        invoice.refresh_from_db()
+        invoice.payment_date = now
+        invoice.save(update_fields=["payment_date", "updated_at"])
+
+        # Ensure the PO is set to "closed"
         if invoice.purchase_order:
             po = invoice.purchase_order
-            po.status = "closed"
-            po.save(update_fields=["status", "updated_at"])
+            if po.status not in ["closed", "cancelled"]:
+                po.status = "closed"
+                po.save(update_fields=["status", "updated_at"])
 
         return Response({
-            "detail": f"Invoice {invoice.invoice_number} has been marked as PAID.",
-            "invoice": InvoiceSerializer(invoice).data
+            "detail": f"Invoice {invoice.invoice_number} has been marked as PAID. Payment recorded and Purchase Order closed.",
+            "invoice": InvoiceSerializer(invoice).data,
+            "payment_date": payment_date_str,
         }, status=200)
 
 

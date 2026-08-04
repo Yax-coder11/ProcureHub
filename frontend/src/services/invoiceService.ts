@@ -12,13 +12,16 @@ function mapBackendInvoice(inv: any): Invoice {
     invoiceNumber: invoiceNumber,
     purchaseOrderId: inv.purchase_order ? String(inv.purchase_order) : '',
     purchaseOrderNumber: inv.purchase_order_number || (inv.purchase_order ? `PO-${inv.purchase_order}` : ''),
+    vendorName: inv.vendor_name || '',
     amount: Number(inv.amount || 0),
     dueDate: inv.due_date || (inv.created_at ? inv.created_at.split('T')[0] : ''),
     status: inv.status || 'pending',
     createdAt: inv.created_at ? inv.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
+    paymentDate: inv.payment_date ? (inv.payment_date.includes('T') ? inv.payment_date : inv.payment_date) : undefined,
     notes: inv.notes || '',
     activityLog: [
-      { id: '1', timestamp: inv.created_at || new Date().toISOString(), action: 'Create', details: `Invoice ${invoiceNumber} generated against PO.` }
+      { id: '1', timestamp: inv.created_at || new Date().toISOString(), action: 'Create', details: `Invoice ${invoiceNumber} generated against PO.` },
+      ...(inv.payment_date ? [{ id: '2', timestamp: inv.payment_date, action: 'Payment', details: `Invoice marked as Paid on ${inv.payment_date.split('T')[0]}.` }] : []),
     ]
   } as any;
 }
@@ -99,14 +102,18 @@ export const invoiceService = {
     return mapBackendInvoice(response.data.invoice || response.data);
   },
 
-  async payInvoice(id: string | number): Promise<Invoice> {
+  async payInvoice(id: string | number, opts?: { paymentMethod?: string; transactionId?: string; remarks?: string }): Promise<Invoice> {
     let targetId = id;
     if (typeof id === 'string' && id.startsWith('INV-2026-')) {
       targetId = id.replace('INV-2026-', '').replace(/^0+/, '');
     } else if (typeof id === 'string' && id.startsWith('INV-')) {
       targetId = id.replace('INV-', '').replace(/^0+/, '');
     }
-    const response = await apiClient.post(`/dashboard/invoices/${targetId}/pay/`);
+    const payload: any = {};
+    if (opts?.paymentMethod) payload.payment_method = opts.paymentMethod;
+    if (opts?.transactionId) payload.transaction_id = opts.transactionId;
+    if (opts?.remarks) payload.remarks = opts.remarks;
+    const response = await apiClient.post(`/dashboard/invoices/${targetId}/pay/`, payload);
     return mapBackendInvoice(response.data.invoice || response.data);
   },
 

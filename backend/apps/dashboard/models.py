@@ -278,6 +278,7 @@ class Invoice(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="submitted")
     notes = models.TextField(blank=True)
     attachment = models.FileField(upload_to="invoice_attachments/", null=True, blank=True)
+    payment_date = models.DateTimeField(null=True, blank=True, help_text="Timestamp when this invoice was marked as paid")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

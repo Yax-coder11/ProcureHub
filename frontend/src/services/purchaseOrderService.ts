@@ -27,6 +27,7 @@ function mapBackendPO(po: any): PurchaseOrder {
     priority: 'medium',
     status: po.status || 'pending_approval',
     delivery_status: po.delivery_status || 'pending',
+    has_invoice: po.has_invoice ?? false,
     paymentStatus: 'unpaid',
     notes: po.notes || '',
     rejection_reason: po.rejection_reason || '',

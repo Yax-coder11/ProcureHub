@@ -10,6 +10,7 @@ import {
   Truck,
   Trash2,
   XCircle,
+  FileText,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -534,20 +535,76 @@ export function PurchaseOrderTable({
                                 Reject PO
                               </button>
                             )}
-                            {row.status === 'accepted' && row.delivery_status !== 'delivered' && onUpdateDeliveryStatus && (
-                              <>
-                                {row.delivery_status !== 'shipped' && (
-                                  <button
-                                    onClick={() => {
-                                      onUpdateDeliveryStatus(row, 'shipped');
-                                      setActiveActionsRowId(null);
-                                    }}
-                                    className="flex items-center w-full px-2.5 py-1.5 text-xs text-indigo-600 font-medium hover:bg-indigo-50 dark:hover:bg-indigo-950/20 rounded-lg"
-                                  >
-                                    <Truck className="h-3.5 w-3.5 mr-2 text-indigo-500" />
-                                    Mark Shipped
-                                  </button>
-                                )}
+                            {/* ── Vendor workflow: accepted PO ────────────────── */}
+                            {row.status === 'accepted' && onGenerateInvoice && (
+                              // Step 1: Generate Invoice — enabled only if no invoice yet
+                              row.has_invoice ? (
+                                <button
+                                  disabled
+                                  title="Invoice already generated"
+                                  className="flex items-center w-full px-2.5 py-1.5 text-xs text-slate-400 dark:text-slate-600 cursor-not-allowed rounded-lg"
+                                >
+                                  <FileText className="h-3.5 w-3.5 mr-2 text-slate-300 dark:text-slate-700" />
+                                  Invoice Generated ✓
+                                </button>
+                              ) : (
+                                <button
+                                  onClick={() => {
+                                    onGenerateInvoice(row);
+                                    setActiveActionsRowId(null);
+                                  }}
+                                  className="flex items-center w-full px-2.5 py-1.5 text-xs text-brand-600 font-bold hover:bg-brand-50 dark:hover:bg-brand-950/20 rounded-lg"
+                                >
+                                  <FileText className="h-3.5 w-3.5 mr-2 text-brand-500" />
+                                  Generate Invoice
+                                </button>
+                              )
+                            )}
+                            {row.status === 'accepted' && onUpdateDeliveryStatus && (
+                              // Step 2: Mark Shipped — enabled only after invoice exists and not yet shipped
+                              row.delivery_status === 'shipped' || row.delivery_status === 'delivered' ? (
+                                <button
+                                  disabled
+                                  title="Already shipped"
+                                  className="flex items-center w-full px-2.5 py-1.5 text-xs text-slate-400 dark:text-slate-600 cursor-not-allowed rounded-lg"
+                                >
+                                  <Truck className="h-3.5 w-3.5 mr-2 text-slate-300 dark:text-slate-700" />
+                                  Shipped ✓
+                                </button>
+                              ) : row.has_invoice ? (
+                                <button
+                                  onClick={() => {
+                                    onUpdateDeliveryStatus(row, 'shipped');
+                                    setActiveActionsRowId(null);
+                                  }}
+                                  className="flex items-center w-full px-2.5 py-1.5 text-xs text-indigo-600 font-medium hover:bg-indigo-50 dark:hover:bg-indigo-950/20 rounded-lg"
+                                >
+                                  <Truck className="h-3.5 w-3.5 mr-2 text-indigo-500" />
+                                  Mark Shipped
+                                </button>
+                              ) : (
+                                <button
+                                  disabled
+                                  title="Generate invoice first"
+                                  className="flex items-center w-full px-2.5 py-1.5 text-xs text-slate-400 dark:text-slate-600 cursor-not-allowed rounded-lg"
+                                >
+                                  <Truck className="h-3.5 w-3.5 mr-2 text-slate-300 dark:text-slate-700" />
+                                  Mark Shipped
+                                </button>
+                              )
+                            )}
+                            {row.status === 'accepted' && onUpdateDeliveryStatus && (
+                              // Step 3: Mark Delivered — enabled only after shipped
+                              row.delivery_status === 'delivered' ? (
+                                <button
+                                  disabled
+                                  title="Already delivered"
+                                  className="flex items-center w-full px-2.5 py-1.5 text-xs text-slate-400 dark:text-slate-600 cursor-not-allowed rounded-lg"
+                                >
+                                  <Truck className="h-3.5 w-3.5 mr-2 text-slate-300 dark:text-slate-700" />
+                                  Delivered ✓
+                                </button>
+                              ) : row.delivery_status === 'shipped' ? (
                                 <button
                                   onClick={() => {
                                     onUpdateDeliveryStatus(row, 'delivered');
@@ -558,19 +615,16 @@ export function PurchaseOrderTable({
                                   <Truck className="h-3.5 w-3.5 mr-2 text-teal-500" />
                                   Mark Delivered
                                 </button>
-                              </>
-                            )}
-                            {row.status === 'accepted' && row.delivery_status === 'delivered' && onGenerateInvoice && (
-                              <button
-                                onClick={() => {
-                                  onGenerateInvoice(row);
-                                  setActiveActionsRowId(null);
-                                }}
-                                className="flex items-center w-full px-2.5 py-1.5 text-xs text-brand-600 font-bold hover:bg-brand-50 dark:hover:bg-brand-950/20 rounded-lg"
-                              >
-                                <CheckCircle className="h-3.5 w-3.5 mr-2 text-brand-500" />
-                                Generate Invoice
-                              </button>
+                              ) : (
+                                <button
+                                  disabled
+                                  title="Mark as Shipped first"
+                                  className="flex items-center w-full px-2.5 py-1.5 text-xs text-slate-400 dark:text-slate-600 cursor-not-allowed rounded-lg"
+                                >
+                                  <Truck className="h-3.5 w-3.5 mr-2 text-slate-300 dark:text-slate-700" />
+                                  Mark Delivered
+                                </button>
+                              )
                             )}
                             <button
                               onClick={() => {

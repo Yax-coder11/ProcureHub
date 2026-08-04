@@ -62,6 +62,8 @@ export interface PurchaseOrder {
   priority: PurchaseOrderPriority;
   status: PurchaseOrderStatus;
   delivery_status?: DeliveryStatus;
+  /** True when a non-cancelled invoice already exists for this PO */
+  has_invoice?: boolean;
   paymentStatus: PurchaseOrderPaymentStatus;
   lineItems: PurchaseOrderLineItem[];
   subtotal: number;

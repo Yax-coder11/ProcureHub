@@ -14,8 +14,11 @@ export function InvoiceFilters({
   const statusOptions = [
     { value: 'all', label: 'All Statuses' },
     { value: 'pending', label: 'Pending' },
+    { value: 'pending_payment', label: 'Pending Payment' },
     { value: 'verified', label: 'Verified' },
+    { value: 'partially_paid', label: 'Partially Paid' },
     { value: 'paid', label: 'Paid' },
+    { value: 'overdue', label: 'Overdue' },
     { value: 'cancelled', label: 'Cancelled' },
   ];
 

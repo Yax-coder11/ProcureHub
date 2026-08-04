@@ -133,6 +133,9 @@ export default function InvoicesPage() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['invoices'] })
       queryClient.invalidateQueries({ queryKey: ['invoiceStats'] })
+      if (viewingInvoice && viewingInvoice.id === data.id) {
+        setViewingInvoice(data)
+      }
       toast({
         title: 'Invoice Marked Paid',
         description: `Invoice ${data.invoiceNumber} status set to Paid.`,
@@ -387,6 +390,8 @@ export default function InvoicesPage() {
           setViewingInvoice(null)
         }}
         invoice={viewingInvoice}
+        onMarkPaid={null}
+        isMarkingPaid={false}
       />
 
       {/* Create/Edit Invoice Form Dialog */}

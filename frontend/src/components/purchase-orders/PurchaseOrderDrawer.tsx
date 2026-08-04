@@ -120,40 +120,85 @@ export function PurchaseOrderDrawer({
                 Reject PO
               </Button>
             )}
-            {purchaseOrder.status === 'accepted' && purchaseOrder.delivery_status !== 'delivered' && onUpdateDeliveryStatus && (
-              <>
-                {purchaseOrder.delivery_status !== 'shipped' && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="text-indigo-600 border-indigo-200 hover:bg-indigo-50 dark:text-indigo-400 dark:border-indigo-900"
-                    onClick={() => onUpdateDeliveryStatus(purchaseOrder, 'shipped')}
-                  >
-                    <Truck className="h-4 w-4 mr-1.5" />
-                    Mark Shipped
-                  </Button>
-                )}
+            {/* ── Vendor workflow for accepted POs ─────────────────────── */}
+            {purchaseOrder.status === 'accepted' && onGenerateInvoice && (
+              // Step 1: Generate Invoice — enabled only if no invoice exists yet
+              purchaseOrder.has_invoice ? (
+                <Button variant="outline" size="sm" disabled className="opacity-50 cursor-not-allowed gap-1.5">
+                  <FileText className="h-4 w-4" />
+                  Invoice Generated ✓
+                </Button>
+              ) : (
                 <Button
                   variant="primary"
                   size="sm"
-                  className="bg-teal-600 hover:bg-teal-700 text-white"
+                  className="bg-brand-600 hover:bg-brand-700 text-white font-semibold gap-1.5"
+                  onClick={() => onGenerateInvoice(purchaseOrder)}
+                >
+                  <FileText className="h-4 w-4" />
+                  Generate Invoice
+                </Button>
+              )
+            )}
+            {purchaseOrder.status === 'accepted' && onUpdateDeliveryStatus && (
+              // Step 2: Mark Shipped — enabled only after invoice exists and not yet shipped/delivered
+              purchaseOrder.delivery_status === 'shipped' || purchaseOrder.delivery_status === 'delivered' ? (
+                <Button variant="outline" size="sm" disabled className="opacity-50 cursor-not-allowed gap-1.5">
+                  <Truck className="h-4 w-4" />
+                  Shipped ✓
+                </Button>
+              ) : purchaseOrder.has_invoice ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-indigo-600 border-indigo-200 hover:bg-indigo-50 dark:text-indigo-400 dark:border-indigo-900 gap-1.5"
+                  onClick={() => onUpdateDeliveryStatus(purchaseOrder, 'shipped')}
+                >
+                  <Truck className="h-4 w-4" />
+                  Mark Shipped
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled
+                  title="Generate invoice first"
+                  className="opacity-40 cursor-not-allowed gap-1.5"
+                >
+                  <Truck className="h-4 w-4" />
+                  Mark Shipped
+                </Button>
+              )
+            )}
+            {purchaseOrder.status === 'accepted' && onUpdateDeliveryStatus && (
+              // Step 3: Mark Delivered — enabled only after shipped
+              purchaseOrder.delivery_status === 'delivered' ? (
+                <Button variant="outline" size="sm" disabled className="opacity-50 cursor-not-allowed gap-1.5">
+                  <Truck className="h-4 w-4" />
+                  Delivered ✓
+                </Button>
+              ) : purchaseOrder.delivery_status === 'shipped' ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="bg-teal-600 hover:bg-teal-700 text-white gap-1.5"
                   onClick={() => onUpdateDeliveryStatus(purchaseOrder, 'delivered')}
                 >
-                  <Truck className="h-4 w-4 mr-1.5" />
+                  <Truck className="h-4 w-4" />
                   Mark Delivered
                 </Button>
-              </>
-            )}
-            {purchaseOrder.status === 'accepted' && purchaseOrder.delivery_status === 'delivered' && onGenerateInvoice && (
-              <Button
-                variant="primary"
-                size="sm"
-                className="bg-brand-600 hover:bg-brand-700 text-white font-semibold"
-                onClick={() => onGenerateInvoice(purchaseOrder)}
-              >
-                <FileText className="h-4 w-4 mr-1.5" />
-                Generate Invoice
-              </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled
+                  title="Mark as Shipped first"
+                  className="opacity-40 cursor-not-allowed gap-1.5"
+                >
+                  <Truck className="h-4 w-4" />
+                  Mark Delivered
+                </Button>
+              )
             )}
             {onDownloadPDF && (
               <Button

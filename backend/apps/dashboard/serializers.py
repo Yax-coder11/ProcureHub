@@ -154,6 +154,7 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
     vendor_name = serializers.CharField(source="vendor.company_name", read_only=True)
     created_by_username = serializers.CharField(source="created_by.username", read_only=True)
     approved_by_username = serializers.CharField(source="approved_by.username", read_only=True)
+    has_invoice = serializers.SerializerMethodField()
 
     class Meta:
         model = PurchaseOrder
@@ -168,6 +169,7 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
             "total_amount",
             "status",
             "delivery_status",
+            "has_invoice",
             "notes",
             "rejection_reason",
             "created_by_username",
@@ -181,6 +183,10 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
             "total_amount": {"required": False, "allow_null": True},
             "rejection_reason": {"required": False, "allow_blank": True},
         }
+
+    def get_has_invoice(self, obj):
+        """Returns True if a non-cancelled invoice exists for this PO."""
+        return Invoice.objects.filter(purchase_order=obj).exclude(status="cancelled").exists()
 
 
 class InvoiceSerializer(serializers.ModelSerializer):
@@ -203,6 +209,7 @@ class InvoiceSerializer(serializers.ModelSerializer):
             "amount",
             "status",
             "due_date",
+            "payment_date",
             "notes",
             "attachment",
             "created_at",
@@ -216,6 +223,7 @@ class InvoiceSerializer(serializers.ModelSerializer):
             "purchase_order_number",
             "rfq_title",
             "created_by_username",
+            "payment_date",
             "created_at",
             "updated_at",
         )
@@ -229,10 +237,8 @@ class InvoiceSerializer(serializers.ModelSerializer):
                 f"Invoices can only be created after the Purchase Order is accepted by the vendor. (Current PO status is '{value.status}')"
             )
 
-        if value.delivery_status != "delivered":
-            raise serializers.ValidationError(
-                f"Invoices can only be created after the Purchase Order has been delivered. (Current delivery status is '{value.delivery_status}')"
-            )
+        # Invoices must be generated before shipping — no delivery_status gate here.
+        # The delivery_status gate has been moved to the shipping step.
 
         # Prevent duplicate invoices for the same PO
         request = self.context.get("request")
