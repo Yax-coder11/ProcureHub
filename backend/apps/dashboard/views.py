@@ -22,20 +22,6 @@ User = get_user_model()
 # ---------------------------------------------------------------------------
 
 SIDEBAR_CONFIG = {
-    "admin": [
-        {"label": "Dashboard",      "icon": "bi-speedometer2",    "path": "/admin/dashboard"},
-        {"label": "Users",          "icon": "bi-people",           "path": "/admin/users"},
-        {"label": "Vendors",        "icon": "bi-building",         "path": "/admin/vendors"},
-        {"label": "RFQs",           "icon": "bi-file-earmark-text","path": "/admin/rfqs"},
-        {"label": "Quotations",     "icon": "bi-clipboard-data",   "path": "/admin/quotations"},
-        {"label": "Approvals",      "icon": "bi-check-circle",     "path": "/admin/approvals"},
-        {"label": "Purchase Orders","icon": "bi-bag-check",        "path": "/admin/purchase-orders"},
-        {"label": "Invoices",       "icon": "bi-receipt",          "path": "/admin/invoices"},
-        {"label": "Payments",       "icon": "bi-credit-card",      "path": "/admin/payments"},
-        {"label": "Reports",        "icon": "bi-bar-chart-line",   "path": "/admin/reports"},
-        {"label": "Activity Logs",  "icon": "bi-journal-text",     "path": "/admin/activity-logs"},
-        {"label": "Settings",       "icon": "bi-gear",             "path": "/admin/settings"},
-    ],
     "procurement_officer": [
         {"label": "Dashboard",      "icon": "bi-speedometer2",    "path": "/procurement/dashboard"},
         {"label": "Vendors",        "icon": "bi-building",         "path": "/procurement/vendors"},
@@ -45,13 +31,11 @@ SIDEBAR_CONFIG = {
         {"label": "Invoices",       "icon": "bi-receipt",          "path": "/procurement/invoices"},
         {"label": "Payments",       "icon": "bi-credit-card",      "path": "/procurement/payments"},
         {"label": "Reports",        "icon": "bi-bar-chart-line",   "path": "/procurement/reports"},
-        {"label": "Activity",       "icon": "bi-journal-text",     "path": "/procurement/activity"},
     ],
     "manager": [
         {"label": "Dashboard",      "icon": "bi-speedometer2",    "path": "/manager/dashboard"},
         {"label": "Approvals",      "icon": "bi-check-circle",     "path": "/manager/approvals"},
         {"label": "Reports",        "icon": "bi-bar-chart-line",   "path": "/manager/reports"},
-        {"label": "Activity",       "icon": "bi-journal-text",     "path": "/manager/activity"},
     ],
     "vendor": [
         {"label": "Dashboard",      "icon": "bi-speedometer2",    "path": "/vendor/dashboard"},
@@ -68,11 +52,6 @@ SIDEBAR_CONFIG = {
 # ---------------------------------------------------------------------------
 
 QUICK_ACTIONS_CONFIG = {
-    "admin": [
-        {"label": "Manage Users",    "path": "/admin/users",          "tone": "primary"},
-        {"label": "View Reports",    "path": "/admin/reports",        "tone": "outline-secondary"},
-        {"label": "System Settings", "path": "/admin/settings",       "tone": "outline-secondary"},
-    ],
     "procurement_officer": [
         {"label": "Create RFQ",          "path": "/procurement/rfqs",           "tone": "primary"},
         {"label": "Add Vendor",          "path": "/procurement/vendors",        "tone": "outline-secondary"},

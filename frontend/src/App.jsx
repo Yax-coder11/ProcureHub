@@ -29,12 +29,10 @@ import ProcQuotationsPage from './pages/procurement/QuotationsPage'
 import ProcPOsPage        from './pages/procurement/PurchaseOrdersPage'
 import ProcInvoicesPage   from './pages/procurement/InvoicesPage'
 import ProcPaymentsPage   from './pages/procurement/PaymentsPage'
-import ProcActivityPage   from './pages/procurement/ActivityPage'
 
 // ── Manager pages ─────────────────────────────────────────────────────────
 import ApprovalsPage  from './pages/manager/ApprovalsPage'
 import ReportsPage    from './pages/manager/ReportsPage'
-import MgrActivityPage from './pages/manager/ActivityPage'
 
 // ── Vendor pages ──────────────────────────────────────────────────────────
 import CatalogPage          from './pages/vendor/CatalogPage'
@@ -92,7 +90,6 @@ function App() {
             <Route path="/procurement/payments"        element={<ProcPaymentsPage />} />
             <Route path="/procurement/orders"          element={<OrdersPage />} />
             <Route path="/procurement/reports"         element={<AdminReportsPage />} />
-            <Route path="/procurement/activity"        element={<ProcActivityPage />} />
           </Route>
 
           {/* ── Manager ─────────────────────────────────────────── */}
@@ -100,7 +97,6 @@ function App() {
             <Route path="/manager/dashboard" element={<DashboardPage />} />
             <Route path="/manager/approvals" element={<ApprovalsPage />} />
             <Route path="/manager/reports"   element={<ReportsPage />} />
-            <Route path="/manager/activity"  element={<MgrActivityPage />} />
           </Route>
 
           {/* ── Vendor ──────────────────────────────────────────── */}

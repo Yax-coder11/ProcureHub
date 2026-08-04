@@ -163,6 +163,9 @@ function DashboardPage() {
     ? `Welcome back, ${user.first_name}.`
     : `Welcome back, ${user.username}.`
 
+  // Only admin and vendor see the Recent Activity card
+  const showActivity = role === 'admin' || role === 'vendor'
+
   return (
     <PageShell
       breadcrumbItems={[{ label: 'Home', href: '/' }, { label: meta.title }]}
@@ -181,37 +184,39 @@ function DashboardPage() {
           {/* Live Dynamic Analytics Charts */}
           <UniversalDashboardCharts charts={charts} isLoading={loading} />
 
-          <div className="card shadow-sm border-0">
-            <div className="card-body">
-              <div className="d-flex justify-content-between align-items-center mb-4">
-                <h5 className="fw-semibold mb-0">Recent Activity</h5>
-                <button
-                  className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1"
-                  onClick={refresh}
-                  title="Refresh dashboard"
-                >
-                  <i className="bi bi-arrow-clockwise" />
-                  Refresh
-                </button>
-              </div>
-
-              {activities.length === 0 ? (
-                <div className="text-center text-muted py-5">
-                  <i className="bi bi-inbox" style={{ fontSize: '2rem' }} />
-                  <p className="mt-2 mb-0">No activity to show yet.</p>
+          {showActivity && (
+            <div className="card shadow-sm border-0">
+              <div className="card-body">
+                <div className="d-flex justify-content-between align-items-center mb-4">
+                  <h5 className="fw-semibold mb-0">Recent Activity</h5>
+                  <button
+                    className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1"
+                    onClick={refresh}
+                    title="Refresh dashboard"
+                  >
+                    <i className="bi bi-arrow-clockwise" />
+                    Refresh
+                  </button>
                 </div>
-              ) : (
-                activities.map((section) => (
-                  <ActivitySection
-                    key={section.section}
-                    section={section.section}
-                    columns={section.columns}
-                    rows={section.rows}
-                  />
-                ))
-              )}
+
+                {activities.length === 0 ? (
+                  <div className="text-center text-muted py-5">
+                    <i className="bi bi-inbox" style={{ fontSize: '2rem' }} />
+                    <p className="mt-2 mb-0">No activity to show yet.</p>
+                  </div>
+                ) : (
+                  activities.map((section) => (
+                    <ActivitySection
+                      key={section.section}
+                      section={section.section}
+                      columns={section.columns}
+                      rows={section.rows}
+                    />
+                  ))
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </>
       )}
     </PageShell>
