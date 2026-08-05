@@ -3,9 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 function ProfileDropdown() {
-  const navigate          = useNavigate()
-  const { user, logout }  = useAuth()
-  const [open, setOpen]   = useState(false)
+  const navigate = useNavigate()
+  const { user, logout } = useAuth()
+  const [open, setOpen] = useState(false)
 
   const handleLogout = async () => {
     setOpen(false)
@@ -14,7 +14,7 @@ function ProfileDropdown() {
   }
 
   const displayName = user?.first_name || user?.username || 'Account'
-  const roleLabel   = user?.role?.replace(/_/g, ' ') ?? ''
+  const roleLabel = user?.role?.replace(/_/g, ' ') ?? ''
 
   return (
     <div className="dropdown">

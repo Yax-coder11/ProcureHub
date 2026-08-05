@@ -8,38 +8,38 @@
 
 const STATUS_PALETTE = {
   // Generic
-  active:           'success',
-  inactive:         'secondary',
-  pending:          'warning',
-  approved:         'success',
-  rejected:         'danger',
-  cancelled:        'danger',
-  draft:            'secondary',
+  active: 'success',
+  inactive: 'secondary',
+  pending: 'warning',
+  approved: 'success',
+  rejected: 'danger',
+  cancelled: 'danger',
+  draft: 'secondary',
 
   // Vendor
   'pending approval': 'warning',
 
   // RFQ
-  open:               'primary',
-  assigned:           'info',
-  quoted:             'info',
+  open: 'primary',
+  assigned: 'info',
+  quoted: 'info',
   comparison_pending: 'warning',
-  closed:             'secondary',
+  closed: 'secondary',
 
   // Quotation
-  submitted:          'primary',
-  under_review:       'info',
-  accepted:           'success',
-  selected:           'success',
+  submitted: 'primary',
+  under_review: 'info',
+  accepted: 'success',
+  selected: 'success',
 
   // Purchase Order
-  pending_approval:   'warning',
-  fulfilled:          'success',
+  pending_approval: 'warning',
+  fulfilled: 'success',
 
   // Invoice
-  pending_payment:    'warning',
-  paid:               'success',
-  overdue:            'danger',
+  pending_payment: 'warning',
+  paid: 'success',
+  overdue: 'danger',
 }
 
 function StatusBadge({ status }) {
