@@ -16,6 +16,7 @@ import StatCard from '../../components/ui/StatCard'
 import SearchBar from '../../components/ui/SearchBar'
 import FilterBar from '../../components/ui/FilterBar'
 import { SecondaryButton } from '../../components/ui/Buttons'
+import { ShoppingBag, Hourglass, CheckCircle2, XCircle } from 'lucide-react'
 import { purchaseOrderService } from '../../services/purchaseOrderService'
 
 export default function PurchaseOrdersPage() {
@@ -150,16 +151,16 @@ export default function PurchaseOrdersPage() {
       {/* Stats */}
       <div className="row g-3 mb-4">
         <div className="col-12 col-sm-6 col-lg-3">
-          <StatCard title="Total POs Raised" value={stats.total} icon="bag-check" tone="primary" />
+          <StatCard title="Total POs Raised" value={stats.total} icon={<ShoppingBag size={19} style={{ color: '#2563EB' }} />} tone="primary" />
         </div>
         <div className="col-12 col-sm-6 col-lg-3">
-          <StatCard title="Pending Approval" value={stats.pending} icon="hourglass-split" tone="warning" />
+          <StatCard title="Pending Approval" value={stats.pending} icon={<Hourglass size={19} style={{ color: '#F59E0B' }} />} tone="warning" />
         </div>
         <div className="col-12 col-sm-6 col-lg-3">
-          <StatCard title="Manager Approved" value={stats.approved} icon="check-circle" tone="success" />
+          <StatCard title="Manager Approved" value={stats.approved} icon={<CheckCircle2 size={19} style={{ color: '#10B981' }} />} tone="success" />
         </div>
         <div className="col-12 col-sm-6 col-lg-3">
-          <StatCard title="Rejected / Returned" value={stats.rejected} icon="x-circle" tone="danger" />
+          <StatCard title="Rejected / Returned" value={stats.rejected} icon={<XCircle size={19} style={{ color: '#EF4444' }} />} tone="danger" />
         </div>
       </div>
 
