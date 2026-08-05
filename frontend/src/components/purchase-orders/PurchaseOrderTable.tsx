@@ -270,7 +270,14 @@ export function PurchaseOrderTable({
         <div className="overflow-x-auto relative min-h-[250px]">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-50/80 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-850 text-slate-500 dark:text-slate-400 sticky top-0 z-10 backdrop-blur-sm">
+              <tr 
+                className="border-b sticky top-0 z-10 backdrop-blur-sm"
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderBottom: '1px solid #E5E7EB',
+                  color: '#334155'
+                }}
+              >
                 {/* Select All Checkbox */}
                 <th className="p-4 w-12 text-center">
                   <input
@@ -356,9 +363,9 @@ export function PurchaseOrderTable({
                   </tr>
                 ))
               ) : data.length === 0 ? (
-                <tr>
+                <tr className="bg-white">
                   <td colSpan={12} className="text-center py-10">
-                    <p className="text-slate-400 dark:text-slate-500 font-medium">No matching purchase orders found.</p>
+                    <p className="font-bold" style={{ color: '#64748B' }}>No matching purchase orders found.</p>
                   </td>
                 </tr>
               ) : (
@@ -702,13 +709,25 @@ export function PurchaseOrderTable({
         </div>
 
         {/* Table Pagination Controls */}
-        <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-805 bg-slate-50/50 dark:bg-slate-950/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-slate-500 dark:text-slate-400">
+        <div 
+          className="px-4 py-3 border-t flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+          style={{
+            backgroundColor: '#FFFFFF',
+            borderTop: '1px solid #E5E7EB',
+            color: '#334155'
+          }}
+        >
           <div className="flex items-center space-x-2.5">
-            <span className="text-xs">Rows per page:</span>
+            <span className="text-xs font-semibold" style={{ color: '#334155' }}>Rows per page:</span>
             <select
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="h-8 border border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-md px-1 py-0.5 text-xs focus:ring-brand-500 focus:border-brand-500 text-slate-800 dark:text-slate-300"
+              className="h-8 border rounded-md px-1.5 py-0.5 text-xs focus:ring-brand-500 focus:border-brand-500"
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderColor: '#E5E7EB',
+                color: '#334155'
+              }}
               title="Rows per page selection"
             >
               {[5, 10, 20, 50].map((size) => (
@@ -742,7 +761,7 @@ export function PurchaseOrderTable({
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <span className="text-xs font-semibold px-2 text-slate-700 dark:text-slate-300">
+            <span className="text-xs font-semibold px-2" style={{ color: '#334155' }}>
               Page {page} of {totalPages || 1}
             </span>
             <Button
