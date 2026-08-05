@@ -102,15 +102,21 @@ export default function ReportsPage() {
 
   return (
     <div className="p-6 space-y-6 max-w-[1600px] mx-auto">
-      
+      <style>{`
+        input.report-search-box::placeholder {
+          color: #94A3B8 !important;
+          opacity: 1 !important;
+        }
+      `}</style>
+
       {/* Header & Controls */}
-      <div className="flex flex-wrap justify-between items-center gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+      <div className="flex flex-wrap justify-between items-center gap-4 border-b border-slate-200 pb-5">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+          <h1 className="text-2xl font-extrabold flex items-center gap-2" style={{ color: '#0F172A' }}>
             <BarChart3 className="h-7 w-7 text-brand-600" />
             Reports & Analytics Suite
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm mt-1" style={{ color: '#64748B' }}>
             Dynamic database analytics calculated via <strong>Pandas DataFrames</strong> with instant Excel & CSV exports.
           </p>
         </div>
@@ -123,6 +129,7 @@ export default function ReportsPage() {
               refetchTable()
             }}
             className="gap-1.5 text-xs"
+            style={{ color: '#0F172A', fontWeight: 600 }}
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh Analytics
@@ -133,6 +140,7 @@ export default function ReportsPage() {
             disabled={isExporting}
             onClick={() => handleExport('csv')}
             className="gap-1.5 text-xs font-semibold"
+            style={{ color: '#0F172A' }}
           >
             <Download className="h-3.5 w-3.5" />
             Export CSV
@@ -152,55 +160,55 @@ export default function ReportsPage() {
 
       {/* KPI Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-2 shadow-sm">
-          <div className="flex justify-between items-center text-slate-500 text-xs font-semibold">
+
+        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2 shadow-sm">
+          <div className="flex justify-between items-center text-xs" style={{ color: '#475569', fontWeight: 600 }}>
             <span>TOTAL PO SPENDING</span>
             <DollarSign className="h-4 w-4 text-emerald-500" />
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-900 dark:text-slate-100">
+          <div className="text-2xl font-mono" style={{ color: '#0F172A', fontWeight: 700 }}>
             {formatCurrency(analytics?.kpi?.totalPOSpend)}
           </div>
-          <div className="text-xs text-slate-400">
+          <div className="text-xs" style={{ color: '#64748B', fontWeight: 400 }}>
             Across {analytics?.kpi?.totalPOs || 0} Purchase Orders
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-2 shadow-sm">
-          <div className="flex justify-between items-center text-slate-500 text-xs font-semibold">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2 shadow-sm">
+          <div className="flex justify-between items-center text-xs" style={{ color: '#475569', fontWeight: 600 }}>
             <span>DISBURSED PAYMENTS</span>
             <CreditCard className="h-4 w-4 text-brand-500" />
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-900 dark:text-slate-100">
+          <div className="text-2xl font-mono" style={{ color: '#0F172A', fontWeight: 700 }}>
             {formatCurrency(analytics?.kpi?.totalPaid)}
           </div>
-          <div className="text-xs text-slate-400">
+          <div className="text-xs" style={{ color: '#64748B', fontWeight: 400 }}>
             Verified & paid invoices
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-2 shadow-sm">
-          <div className="flex justify-between items-center text-slate-500 text-xs font-semibold">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2 shadow-sm">
+          <div className="flex justify-between items-center text-xs" style={{ color: '#475569', fontWeight: 600 }}>
             <span>ACTIVE VENDORS</span>
             <Users className="h-4 w-4 text-indigo-500" />
           </div>
-          <div className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+          <div className="text-2xl" style={{ color: '#0F172A', fontWeight: 700 }}>
             {analytics?.kpi?.totalVendors || 0}
           </div>
-          <div className="text-xs text-slate-400">
+          <div className="text-xs" style={{ color: '#64748B', fontWeight: 400 }}>
             Registered supplier accounts
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-2 shadow-sm">
-          <div className="flex justify-between items-center text-slate-500 text-xs font-semibold">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2 shadow-sm">
+          <div className="flex justify-between items-center text-xs" style={{ color: '#475569', fontWeight: 600 }}>
             <span>TOTAL RFQS & INVOICES</span>
             <PieChartIcon className="h-4 w-4 text-amber-500" />
           </div>
-          <div className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+          <div className="text-2xl" style={{ color: '#0F172A', fontWeight: 700 }}>
             {analytics?.kpi?.totalRFQs || 0} RFQs / {analytics?.kpi?.totalInvoices || 0} Invoices
           </div>
-          <div className="text-xs text-slate-400">
+          <div className="text-xs" style={{ color: '#64748B', fontWeight: 400 }}>
             Procurement cycle entries
           </div>
         </div>
@@ -209,17 +217,17 @@ export default function ReportsPage() {
 
       {/* Analytics Visual Summaries (Monthly Spending & Top Vendors) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        
+
         {/* Monthly Spending Card */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4 shadow-sm">
-          <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
-            <h3 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 text-sm">
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 shadow-sm">
+          <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+            <h3 className="flex items-center gap-2 text-sm" style={{ color: '#0F172A', fontWeight: 600 }}>
               <TrendingUp className="h-4 w-4 text-emerald-500" />
-              Monthly Spending Trajectory (Pandas Aggregate)
+              Monthly Spending Trajectory
             </h3>
             <Badge variant="outline" className="text-xs">Month-by-Month</Badge>
           </div>
-          
+
           {analytics?.monthlySpending && analytics.monthlySpending.length > 0 ? (
             <div className="space-y-3">
               {analytics.monthlySpending.map((m, idx) => {
@@ -227,11 +235,11 @@ export default function ReportsPage() {
                 const pct = Math.round((m.total_po_spending / maxVal) * 100)
                 return (
                   <div key={idx} className="space-y-1">
-                    <div className="flex justify-between text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      <span>{m.month} ({m.po_count} POs)</span>
-                      <span className="font-mono">{formatCurrency(m.total_po_spending)}</span>
+                    <div className="flex justify-between text-xs font-semibold">
+                      <span style={{ color: '#64748B' }}>{m.month} ({m.po_count} POs)</span>
+                      <span className="font-mono" style={{ color: '#475569' }}>{formatCurrency(m.total_po_spending)}</span>
                     </div>
-                    <div className="w-full bg-slate-100 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden">
+                    <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
                       <div
                         className="bg-emerald-500 h-full rounded-full transition-all duration-500"
                         style={{ width: `${pct}%` }}
@@ -242,47 +250,47 @@ export default function ReportsPage() {
               })}
             </div>
           ) : (
-            <div className="text-xs text-slate-400 py-6 text-center">No spending trajectory data available yet.</div>
+            <div className="text-xs py-6 text-center" style={{ color: '#64748B' }}>No spending trajectory data available yet.</div>
           )}
         </div>
 
         {/* Top Vendors Ranking Card */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4 shadow-sm">
-          <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
-            <h3 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 text-sm">
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 shadow-sm">
+          <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+            <h3 className="flex items-center gap-2 text-sm" style={{ color: '#0F172A', fontWeight: 600 }}>
               <Building2 className="h-4 w-4 text-brand-500" />
-              Top Vendors by PO Volume (Pandas GroupBy)
+              Top Vendors by PO Volume
             </h3>
             <Badge variant="outline" className="text-xs">Rankings</Badge>
           </div>
 
           {analytics?.topVendors && analytics.topVendors.length > 0 ? (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="divide-y divide-slate-100">
               {analytics.topVendors.map((v, idx) => (
                 <div key={idx} className="py-2.5 flex justify-between items-center text-xs">
                   <div>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">{v.vendor_name}</span>
-                    <div className="text-slate-400 text-[11px]">Win Rate: {v.win_rate_pct}%</div>
+                    <span className="font-semibold" style={{ color: '#334155' }}>{v.vendor_name}</span>
+                    <div className="text-[11px]" style={{ color: '#64748B' }}>Win Rate: {v.win_rate_pct}%</div>
                   </div>
                   <div className="text-right font-mono">
-                    <div className="font-bold text-slate-900 dark:text-slate-100">{formatCurrency(v.total_po_value)}</div>
-                    <div className="text-emerald-600 text-[11px]">Paid: {formatCurrency(v.total_paid_amount)}</div>
+                    <div className="font-bold" style={{ color: '#475569' }}>{formatCurrency(v.total_po_value)}</div>
+                    <div className="text-emerald-700 text-[11px] font-semibold">Paid: {formatCurrency(v.total_paid_amount)}</div>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="text-xs text-slate-400 py-6 text-center">No vendor ranking data available yet.</div>
+            <div className="text-xs py-6 text-center" style={{ color: '#64748B' }}>No vendor ranking data available yet.</div>
           )}
         </div>
 
       </div>
 
       {/* Dynamic Report Module Explorer */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4 shadow-sm">
-        
+      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 shadow-sm">
+
         {/* Module Switcher Tabs */}
-        <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-4">
+        <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-4">
           {reportOptions.map((opt) => {
             const Icon = opt.icon
             const isActive = activeReportType === opt.id
@@ -290,11 +298,11 @@ export default function ReportsPage() {
               <button
                 key={opt.id}
                 onClick={() => setActiveReportType(opt.id)}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
-                  isActive
-                    ? 'bg-brand-600 text-white shadow-sm'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-750'
-                }`}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${isActive
+                  ? 'bg-brand-600 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                style={!isActive ? { color: '#64748B' } : undefined}
               >
                 <Icon className="h-3.5 w-3.5" />
                 {opt.label}
@@ -312,12 +320,13 @@ export default function ReportsPage() {
               placeholder="Search report records..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full text-xs pl-9 pr-3 py-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full text-xs pl-9 pr-3 py-2 border border-slate-200 rounded-lg bg-slate-50 report-search-box focus:outline-none focus:ring-1 focus:ring-brand-500"
+              style={{ color: '#0F172A' }}
             />
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-400 font-mono">
+            <span className="text-xs font-mono" style={{ color: '#64748B' }}>
               Total Records: {filteredRows.length}
             </span>
             <Button
@@ -326,6 +335,7 @@ export default function ReportsPage() {
               disabled={isExporting}
               onClick={() => handleExport('excel')}
               className="gap-1 text-xs"
+              style={{ color: '#0F172A', fontWeight: 600 }}
             >
               <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
               Download .XLSX
@@ -336,6 +346,7 @@ export default function ReportsPage() {
               disabled={isExporting}
               onClick={() => handleExport('csv')}
               className="gap-1 text-xs"
+              style={{ color: '#0F172A', fontWeight: 600 }}
             >
               <Download className="h-3.5 w-3.5 text-slate-500" />
               Download .CSV
@@ -344,14 +355,22 @@ export default function ReportsPage() {
         </div>
 
         {/* Tabular Report Data View */}
-        <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
+        <div className="overflow-x-auto border border-slate-200 rounded-lg">
           {isTableLoading ? (
-            <div className="p-8 text-center text-xs text-slate-400">Loading report DataFrame from database...</div>
+            <div className="p-8 text-center text-xs" style={{ color: '#64748B' }}>Loading report DataFrame from database...</div>
           ) : filteredRows.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-400">No records found matching search query.</div>
+            <div className="p-8 text-center text-xs" style={{ color: '#64748B' }}>No records found matching search query.</div>
           ) : (
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-850 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-800 uppercase tracking-wider">
+              <thead
+                className="border-b uppercase tracking-wider"
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  color: '#334155',
+                  fontWeight: 600,
+                  borderColor: '#E5E7EB'
+                }}
+              >
                 <tr>
                   {reportTable.columns.map((col, idx) => (
                     <th key={idx} className="p-3">
@@ -360,19 +379,53 @@ export default function ReportsPage() {
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
+              <tbody className="divide-y divide-slate-100 text-slate-700">
                 {filteredRows.map((row, rIdx) => (
-                  <tr key={rIdx} className="hover:bg-slate-50/60 dark:hover:bg-slate-850/40 transition-colors">
+                  <tr key={rIdx} className="hover:bg-slate-50/60 transition-colors">
                     {reportTable.columns.map((col, cIdx) => {
                       const val = row[col]
                       let displayVal = val
-                      if (typeof val === 'number' && (col.includes('amount') || col.includes('price') || col.includes('value'))) {
+                      const isCurrency = typeof val === 'number' && (
+                        col.includes('amount') ||
+                        col.includes('price') ||
+                        col.includes('value') ||
+                        col.includes('total') ||
+                        col.includes('spend')
+                      );
+                      if (isCurrency) {
                         displayVal = formatCurrency(val)
                       }
+
+                      // Dynamic contrast styling helper
+                      let cellStyle = { color: '#0F172A' };
+                      const isEmail = String(col).toLowerCase().includes('email');
+                      const isNumber = typeof val === 'number' && !isCurrency;
+                      const isSecondary = col === 'description' || col === 'notes' || col === 'remarks' || col === 'created_at' || col === 'updated_at';
+
+                      if (isEmail) {
+                        cellStyle = { color: '#475569' };
+                      } else if (isSecondary) {
+                        cellStyle = { color: '#64748B' };
+                      } else if (isCurrency || isNumber) {
+                        cellStyle = { color: '#0F172A' };
+                      }
+
                       return (
-                        <td key={cIdx} className="p-3 font-medium">
+                        <td key={cIdx} className="p-3 font-medium" style={cellStyle}>
                           {col === 'status' ? (
-                            <Badge variant="outline" className="text-[11px] capitalize px-2 py-0.5">
+                            <Badge
+                              variant="outline"
+                              className="text-[11px] capitalize px-2 py-0.5 font-bold"
+                              style={{
+                                color: String(val).toLowerCase() === 'active' || String(val).toLowerCase() === 'approved' || String(val).toLowerCase() === 'paid' || String(val).toLowerCase() === 'winner'
+                                  ? '#16A34A'
+                                  : String(val).toLowerCase() === 'inactive' || String(val).toLowerCase() === 'rejected' || String(val).toLowerCase() === 'cancelled' || String(val).toLowerCase() === 'overdue'
+                                    ? '#DC2626'
+                                    : '#64748B',
+                                borderColor: 'currentColor',
+                                backgroundColor: 'transparent'
+                              }}
+                            >
                               {String(val)}
                             </Badge>
                           ) : (
