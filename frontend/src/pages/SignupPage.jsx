@@ -6,19 +6,19 @@ import { register } from '../services/authService'
 import { getDashboardPath } from '../utils/roleRoutes'
 
 function SignupPage() {
-  const navigate      = useNavigate()
-  const { login }     = useAuth()
+  const navigate = useNavigate()
+  const { login } = useAuth()
 
   const [form, setForm] = useState({
-    username:         '',
-    email:            '',
-    password:         '',
+    username: '',
+    email: '',
+    password: '',
     password_confirm: '',
-    first_name:       '',
-    last_name:        '',
-    role:             'vendor',
+    first_name: '',
+    last_name: '',
+    role: 'vendor',
   })
-  const [error, setError]     = useState('')
+  const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
   const handleChange = (event) => {
