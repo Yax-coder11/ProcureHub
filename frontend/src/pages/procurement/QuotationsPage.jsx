@@ -25,9 +25,48 @@ import { rfqService } from '../../services/rfqService'
 import { quotationService } from '../../services/quotationService'
 import { purchaseOrderService } from '../../services/purchaseOrderService'
 import apiClient from '../../api/apiClient'
+import { Clipboard, Hourglass, Trophy, XCircle } from 'lucide-react'
 
 export default function QuotationsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+
+  const renderQuotationStatus = (status) => {
+    const lowerStatus = String(status || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    
+    let IconComponent = Clipboard;
+    let labelText = 'Pending';
+    let badgeClass = 'bg-blue-50 text-blue-700 ring-1 ring-blue-600/20'; // Blue for Draft/Pending
+    let iconColor = '#2563EB';
+
+    if (lowerStatus.includes('hourglass') || lowerStatus === 'underreview' || lowerStatus === 'submitted') {
+      IconComponent = Hourglass;
+      labelText = 'In Review';
+      badgeClass = 'bg-amber-50 text-amber-700 ring-1 ring-amber-600/20'; // Amber for In Review
+      iconColor = '#D97706';
+    } else if (lowerStatus.includes('trophy') || lowerStatus === 'accepted' || lowerStatus === 'selected') {
+      IconComponent = Trophy;
+      labelText = 'Winner';
+      badgeClass = 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/20'; // Green for Approved/Winner
+      iconColor = '#15803D';
+    } else if (lowerStatus.includes('xcircle') || lowerStatus === 'rejected') {
+      IconComponent = XCircle;
+      labelText = 'Rejected';
+      badgeClass = 'bg-rose-50 text-rose-700 ring-1 ring-rose-600/20'; // Red for Rejected
+      iconColor = '#E11D48';
+    } else if (lowerStatus === 'draft') {
+      IconComponent = Clipboard;
+      labelText = 'Draft';
+      badgeClass = 'bg-blue-50 text-blue-700 ring-1 ring-blue-600/20'; // Blue for Draft/Pending
+      iconColor = '#2563EB';
+    }
+
+    return (
+      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold ${badgeClass}`} style={{ verticalAlign: 'middle' }}>
+        <IconComponent size={16} style={{ color: iconColor }} />
+        <span>{labelText}</span>
+      </span>
+    );
+  };
 
   const [rfqs, setRfqs] = useState([])
   // Pre-select from URL param ?rfq=<id>
@@ -180,16 +219,16 @@ export default function QuotationsPage() {
       {/* Stats */}
       <div className="row g-3 mb-4">
         <div className="col-12 col-sm-6 col-lg-3">
-          <StatCard title="Total Quotations" value={stats.total} icon="clipboard-data" tone="primary" />
+          <StatCard title="Total Quotations" value={stats.total} icon={<Clipboard size={18} />} tone="primary" />
         </div>
         <div className="col-12 col-sm-6 col-lg-3">
-          <StatCard title="Pending Review" value={stats.submitted} icon="hourglass-split" tone="warning" />
+          <StatCard title="Pending Review" value={stats.submitted} icon={<Hourglass size={18} />} tone="warning" />
         </div>
         <div className="col-12 col-sm-6 col-lg-3">
-          <StatCard title="Selected Winners" value={stats.accepted} icon="trophy" tone="success" />
+          <StatCard title="Selected Winners" value={stats.accepted} icon={<Trophy size={18} />} tone="success" />
         </div>
         <div className="col-12 col-sm-6 col-lg-3">
-          <StatCard title="Rejected Proposals" value={stats.rejected} icon="x-circle" tone="danger" />
+          <StatCard title="Rejected Proposals" value={stats.rejected} icon={<XCircle size={18} />} tone="danger" />
         </div>
       </div>
 
@@ -371,17 +410,7 @@ export default function QuotationsPage() {
 
                         {/* Status badge */}
                         <td>
-                          {isWinner ? (
-                            <span className="badge bg-success px-2 py-1">
-                              <i className="bi bi-trophy-fill me-1"></i> Winner
-                            </span>
-                          ) : isRejected ? (
-                            <span className="badge bg-danger px-2 py-1">Rejected</span>
-                          ) : (
-                            <span className="badge bg-warning text-dark px-2 py-1 text-uppercase">
-                              {q.status}
-                            </span>
-                          )}
+                          {renderQuotationStatus(q.status)}
                         </td>
 
                         {/* Action */}

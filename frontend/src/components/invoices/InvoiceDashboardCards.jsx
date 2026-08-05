@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ClipboardList, Hourglass, CheckCircle2, XCircle, IndianRupee } from 'lucide-react';
+import { FileText, Hourglass, BadgeCheck, CircleDollarSign, IndianRupee } from 'lucide-react';
 import { Card } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
 
@@ -16,7 +16,9 @@ export function InvoiceDashboardCards({ isLoading, stats }) {
     {
       title: 'Total Invoices',
       value: stats?.totalCount,
-      icon: ClipboardList,
+      icon: FileText,
+      iconColor: '#2563EB',
+      iconBg: 'rgba(37, 99, 235, 0.06)',
       color: 'border-l-4 border-l-brand-500 text-brand-600 bg-brand-50/40',
       description: 'Total invoices generated',
     },
@@ -24,20 +26,26 @@ export function InvoiceDashboardCards({ isLoading, stats }) {
       title: 'Pending Verification',
       value: stats?.pendingCount,
       icon: Hourglass,
+      iconColor: '#F59E0B',
+      iconBg: 'rgba(245, 158, 11, 0.06)',
       color: 'border-l-4 border-l-amber-500 text-amber-600 bg-amber-50/40',
       description: 'Awaiting verification',
     },
     {
       title: 'Verified Invoices',
       value: stats?.verifiedCount,
-      icon: CheckCircle2,
+      icon: BadgeCheck,
+      iconColor: '#3B82F6',
+      iconBg: 'rgba(59, 130, 246, 0.06)',
       color: 'border-l-4 border-l-blue-500 text-blue-600 bg-blue-50/40',
       description: 'Verified & ready for payment',
     },
     {
       title: 'Paid Invoices',
       value: stats?.paidCount,
-      icon: CheckCircle2,
+      icon: CircleDollarSign,
+      iconColor: '#10B981',
+      iconBg: 'rgba(16, 185, 129, 0.06)',
       color: 'border-l-4 border-l-emerald-500 text-emerald-600 bg-emerald-50/40',
       description: 'Cleared invoices',
     },
@@ -45,6 +53,8 @@ export function InvoiceDashboardCards({ isLoading, stats }) {
       title: 'Total Invoiced Value',
       value: stats?.totalAmount !== undefined ? formatCurrency(stats.totalAmount) : undefined,
       icon: IndianRupee,
+      iconColor: '#8B5CF6',
+      iconBg: 'rgba(139, 92, 246, 0.06)',
       color: 'border-l-4 border-l-violet-500 text-violet-600 bg-violet-50/40',
       description: 'Excluding cancelled value',
     },
@@ -77,7 +87,17 @@ export function InvoiceDashboardCards({ isLoading, stats }) {
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
                 {card.title}
               </span>
-              <Icon className="h-5 w-5 opacity-80" />
+              <div 
+                className="p-1.5 rounded-lg flex items-center justify-center flex-shrink-0"
+                style={{
+                  backgroundColor: card.iconBg,
+                  color: card.iconColor,
+                  width: '32px',
+                  height: '32px'
+                }}
+              >
+                <Icon size={19} />
+              </div>
             </div>
 
             <div className="mt-3 flex items-baseline gap-2">
