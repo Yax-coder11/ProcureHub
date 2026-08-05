@@ -181,7 +181,7 @@ function DashboardPage() {
 
   const meta = ROLE_META[role] ?? { title: 'Dashboard', roleName: 'User', subtitle: '' }
   const displayGreeting = user.first_name || user.username || 'Officer'
-  const greetingText = `Good Morning, ${meta.roleName}`
+  const greetingText = `Welcome, ${meta.roleName}`
 
   // Only admin and vendor see the Recent Activity card
   const showActivity = role === 'admin' || role === 'vendor'
