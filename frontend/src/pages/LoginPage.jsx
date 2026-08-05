@@ -111,12 +111,21 @@ function LoginPage() {
           </div>
         </div>
 
-        {/* Procurement Illustration with Blue Radial Glow */}
+        {/* Short product statement */}
+        <div className="position-relative mt-4" style={{ zIndex: 3 }}>
+          <h2 className="text-white font-extrabold tracking-tight mt-1 mb-2.5" style={{ fontSize: '26px', lineHeight: '1.25' }}>
+            Streamline procurement.<br />Drive enterprise value.
+          </h2>
+          <p className="text-slate-400 text-xs font-normal leading-relaxed">
+            ProcureHub helps organizations manage vendors, RFQs, quotations, orders, and invoices in a single, secure platform.
+          </p>
+        </div>
+
+        {/* Procurement Illustration */}
         <div 
           className="my-auto d-flex justify-content-center align-items-center position-relative overflow-hidden py-4" 
           style={{ 
-            minHeight: '260px',
-            background: 'radial-gradient(circle, rgba(37, 99, 235, 0.07) 0%, rgba(37, 99, 235, 0) 70%)',
+            minHeight: '220px',
             zIndex: 3
           }}
         >
@@ -133,10 +142,35 @@ function LoginPage() {
           />
         </div>
 
-        {/* Footer Version Details */}
-        <div className="position-relative" style={{ zIndex: 3 }}>
-          <div className="text-slate-500 text-[11px] font-medium tracking-wide">
-            SECURE ACCESS v2.4.1
+        {/* Three platform benefits */}
+        <div className="d-flex flex-column gap-3 mb-4 position-relative" style={{ zIndex: 3 }}>
+          <div className="d-flex align-items-center gap-2">
+            <i className="bi bi-check-lg text-emerald-500" style={{ fontSize: '15px' }} />
+            <span className="text-slate-300 text-xs font-semibold">Manage Procurement</span>
+          </div>
+          <div className="d-flex align-items-center gap-2">
+            <i className="bi bi-check-lg text-emerald-500" style={{ fontSize: '15px' }} />
+            <span className="text-slate-300 text-xs font-semibold">Compare Vendor Quotes</span>
+          </div>
+          <div className="d-flex align-items-center gap-2">
+            <i className="bi bi-check-lg text-emerald-500" style={{ fontSize: '15px' }} />
+            <span className="text-slate-300 text-xs font-semibold">Purchase Order Automation</span>
+          </div>
+        </div>
+
+        {/* Small enterprise statistics */}
+        <div className="d-flex justify-content-between align-items-center border-top border-slate-800 pt-3.5 mb-2 position-relative" style={{ zIndex: 3 }}>
+          <div>
+            <div className="text-white font-extrabold text-sm tracking-tight">15,000+</div>
+            <div className="text-slate-500 text-[9px] font-bold uppercase mt-0.5" style={{ letterSpacing: '0.05em' }}>POs Managed</div>
+          </div>
+          <div>
+            <div className="text-white font-extrabold text-sm tracking-tight">500+</div>
+            <div className="text-slate-500 text-[9px] font-bold uppercase mt-0.5" style={{ letterSpacing: '0.05em' }}>Enterprise Vendors</div>
+          </div>
+          <div>
+            <div className="text-emerald-500 font-extrabold text-sm tracking-tight">99.9%</div>
+            <div className="text-slate-500 text-[9px] font-bold uppercase mt-0.5" style={{ letterSpacing: '0.05em' }}>Platform Uptime</div>
           </div>
         </div>
       </div>
@@ -196,7 +230,7 @@ function LoginPage() {
                     paddingLeft: '16px',
                     paddingRight: '14px',
                     fontSize: '15px',
-                    backgroundColor: '#FFFFFF',
+                    backgroundColor: '#F8FAFC',
                     borderColor: '#E5E7EB',
                     color: '#0F172A',
                     borderRadius: '10px',
@@ -224,7 +258,7 @@ function LoginPage() {
                     paddingLeft: '16px',
                     paddingRight: '40px',
                     fontSize: '15px',
-                    backgroundColor: '#FFFFFF',
+                    backgroundColor: '#F8FAFC',
                     borderColor: '#E5E7EB',
                     color: '#0F172A',
                     borderRadius: '10px',
@@ -315,7 +349,7 @@ function LoginPage() {
             style={{
               backgroundColor: '#F8FAFC',
               borderRadius: '12px',
-              border: '1px solid #F1F5F9'
+              border: '1px solid #E5E7EB'
             }}
           >
             <div 
@@ -333,11 +367,11 @@ function LoginPage() {
                 </span>
                 <span className="d-flex align-items-center gap-1">
                   <i className="bi bi-lock text-slate-400" />
-                  256-bit Encrypted
+                  256-bit encrypted connection
                 </span>
                 <span className="d-flex align-items-center gap-1">
-                  <i className="bi bi-wifi text-slate-400" />
-                  Secure Connection
+                  <i className="bi bi-clock text-slate-400" />
+                  Last updated security standards
                 </span>
               </div>
             </div>
