@@ -47,17 +47,11 @@ export default function ApprovalsPage() {
   const [rejectError, setRejectError] = useState('')
   const [rejecting, setRejecting] = useState(false)
 
-  useEffect(() => {
-    const handler = setTimeout(() => setDebouncedSearch(searchTerm), 250)
-    return () => clearTimeout(handler)
-  }, [searchTerm])
-
   const fetchPOs = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
       const result = await purchaseOrderService.getPurchaseOrders({
-        search: debouncedSearch,
         status: statusFilter,
         pageSize: 200,
       })
@@ -77,9 +71,31 @@ export default function ApprovalsPage() {
     } finally {
       setLoading(false)
     }
-  }, [debouncedSearch, statusFilter])
+  }, [statusFilter])
 
   useEffect(() => { fetchPOs() }, [fetchPOs])
+
+  const filteredPOs = pos.filter((po) => {
+    if (!searchTerm.trim()) return true
+    const term = searchTerm.toLowerCase().trim()
+    const poNum = String(po.poNumber || po.id || '').toLowerCase()
+    const rfqRef = String(po.rfqId || po.rfqTitle || '').toLowerCase()
+    const supplierName = String(po.supplierName || '').toLowerCase()
+    const reqBy = String(po.created_by_username || '').toLowerCase()
+    const status = String(po.status || '').toLowerCase()
+    const notes = String(po.notes || '').toLowerCase()
+    const amount = String(po.grandTotal || '').toLowerCase()
+
+    return (
+      poNum.includes(term) ||
+      rfqRef.includes(term) ||
+      supplierName.includes(term) ||
+      reqBy.includes(term) ||
+      status.includes(term) ||
+      notes.includes(term) ||
+      amount.includes(term)
+    )
+  })
 
   // ── Approve ──────────────────────────────────────────────────────────
   const handleApprove = async (po) => {
@@ -193,39 +209,45 @@ export default function ApprovalsPage() {
             <div className="py-5 text-center"><LoadingSpinner label="Loading approvals queue..." /></div>
           ) : error ? (
             <div className="p-4 text-center text-danger">{error}</div>
-          ) : pos.length === 0 ? (
+          ) : filteredPOs.length === 0 ? (
             <div className="py-5 text-center text-muted">
-              <i className="bi bi-check2-all fs-1 d-block mb-2 text-success"></i>
+              <i className="bi bi-search fs-1 d-block mb-2 text-slate-300"></i>
               <h6 className="fw-semibold text-slate-700">
-                {statusFilter === 'pending_approval' ? 'No Pending Approvals' : 'No Records Found'}
+                {searchTerm.trim()
+                  ? 'No matching records found'
+                  : statusFilter === 'pending_approval'
+                  ? 'No Pending Approvals'
+                  : 'No Records Found'}
               </h6>
               <p className="text-xs text-slate-500 mb-0">
-                {statusFilter === 'pending_approval'
+                {searchTerm.trim()
+                  ? `No purchase order approvals match "${searchTerm}". Try clearing your search query.`
+                  : statusFilter === 'pending_approval'
                   ? 'All purchase orders have been processed.'
                   : 'No purchase orders match the selected filter.'}
               </p>
             </div>
           ) : (
-            <div className="table-responsive">
-              <table className="table table-hover align-middle mb-0" style={{ fontSize: '0.875rem' }}>
+            <div className="table-responsive overflow-x-auto w-full">
+              <table className="table table-hover align-middle mb-0 min-w-max w-full" style={{ minWidth: '1000px', fontSize: '0.875rem' }}>
                 <thead
                   className="text-uppercase text-slate-600"
                   style={{ fontSize: '0.72rem', letterSpacing: '0.04em', background: '#f1f5f9' }}
                 >
                   <tr>
-                    <th className="ps-3 py-3">PO Number</th>
-                    <th className="py-3">RFQ Reference</th>
-                    <th className="py-3">Vendor Name</th>
-                    <th className="text-end py-3">Total Amount</th>
-                    <th className="py-3">Requested By</th>
-                    <th className="py-3">Created Date</th>
-                    <th className="py-3">Notes</th>
-                    <th className="py-3">Status</th>
-                    <th className="text-center pe-3 py-3">Actions</th>
+                    <th className="ps-3 py-3 whitespace-nowrap">PO Number</th>
+                    <th className="py-3 whitespace-nowrap">RFQ Reference</th>
+                    <th className="py-3 whitespace-nowrap">Vendor Name</th>
+                    <th className="text-end py-3 whitespace-nowrap">Total Amount</th>
+                    <th className="py-3 whitespace-nowrap">Requested By</th>
+                    <th className="py-3 whitespace-nowrap">Created Date</th>
+                    <th className="py-3 whitespace-nowrap">Notes</th>
+                    <th className="py-3 whitespace-nowrap">Status</th>
+                    <th className="text-center pe-3 py-3 whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {pos.map((po) => (
+                  {filteredPOs.map((po) => (
                     <tr
                       key={po.id}
                       className={

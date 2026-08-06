@@ -30,13 +30,13 @@ function BrandLogo({ dark = false, size = '32' }) {
 }
 
 function LoginPage() {
-  const navigate   = useNavigate()
-  const location   = useLocation()
-  const { login }  = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { login } = useAuth()
 
-  const [form, setForm]                 = useState({ username: '', password: '' })
-  const [error, setError]               = useState('')
-  const [loading, setLoading]           = useState(false)
+  const [form, setForm] = useState({ username: '', password: '' })
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
 
   const intendedPath = location.state?.from?.pathname || null
@@ -74,20 +74,20 @@ function LoginPage() {
   }
 
   return (
-    <div 
-      className="min-vh-100 w-100 d-flex flex-column flex-md-row text-white position-relative overflow-x-hidden" 
-      style={{ 
+    <div
+      className="min-vh-100 w-100 d-flex flex-column flex-md-row text-white position-relative overflow-x-hidden"
+      style={{
         background: '#0F172A', // Outer dark frame
         fontFamily: "'Inter', sans-serif"
       }}
     >
       {/* ── Left Branding Sidebar (40% Desktop, 35% Tablet, Hidden on Mobile) ── */}
-      <div 
-        className="col-12 col-md-4 col-lg-5 col-xl-4 d-none d-md-flex flex-column justify-content-between p-5 position-relative" 
-        style={{ 
+      <div
+        className="col-12 col-md-4 col-lg-5 col-xl-4 d-none d-md-flex flex-column justify-content-between p-5 position-relative"
+        style={{
           backgroundColor: '#111827',
           borderRight: '1px solid rgba(255, 255, 255, 0.03)',
-          zIndex: 2 
+          zIndex: 2
         }}
       >
         {/* Background Grid Pattern Overlay */}
@@ -122,20 +122,20 @@ function LoginPage() {
         </div>
 
         {/* Procurement Illustration */}
-        <div 
-          className="my-auto d-flex justify-content-center align-items-center position-relative overflow-hidden py-4" 
-          style={{ 
+        <div
+          className="my-auto d-flex justify-content-center align-items-center position-relative overflow-hidden py-4"
+          style={{
             minHeight: '220px',
             zIndex: 3
           }}
         >
-          <img 
-            src="/images/procurement_illustration.png" 
+          <img
+            src="/images/procurement_illustration.png"
             alt="Procurement Workflow"
             className="img-fluid select-none pointer-events-none"
-            style={{ 
-              maxWidth: '65%', 
-              height: 'auto', 
+            style={{
+              maxWidth: '65%',
+              height: 'auto',
               opacity: 0.88,
               objectFit: 'contain'
             }}
@@ -176,11 +176,11 @@ function LoginPage() {
       </div>
 
       {/* ── Right Authentication Panel (60% Desktop, 65% Tablet, 100% Mobile) ── */}
-      <div 
-        className="col-12 col-md-8 col-lg-7 col-xl-8 d-flex flex-column justify-content-between p-4 p-md-5" 
-        style={{ 
+      <div
+        className="col-12 col-md-8 col-lg-7 col-xl-8 d-flex flex-column justify-content-between p-4 p-md-5"
+        style={{
           backgroundColor: '#FFFFFF',
-          zIndex: 2 
+          zIndex: 2
         }}
       >
         {/* Mobile Header Logo */}
@@ -224,7 +224,6 @@ function LoginPage() {
                   onChange={handleChange}
                   autoComplete="username"
                   required
-                  placeholder="officer1@procurehub.com"
                   style={{
                     height: '48px',
                     paddingLeft: '16px',
@@ -280,15 +279,15 @@ function LoginPage() {
             {/* Checkbox and Forgot row */}
             <div className="d-flex justify-content-between align-items-center mb-4">
               <label className="d-flex align-items-center gap-2 cursor-pointer text-slate-600 text-xs select-none">
-                <input 
-                  type="checkbox" 
+                <input
+                  type="checkbox"
                   className="rounded border-slate-300"
                   style={{ width: '14px', height: '14px', accentColor: '#2563EB' }}
                 />
                 <span>Remember me</span>
               </label>
-              <Link 
-                to="/forgot-password" 
+              <Link
+                to="/forgot-password"
                 className="text-blue-600 font-medium text-decoration-none hover:underline"
                 style={{ fontSize: '12px' }}
               >
@@ -297,9 +296,9 @@ function LoginPage() {
             </div>
 
             {/* Submit CTA Button */}
-            <button 
-              className="btn w-100 d-flex align-items-center justify-content-center text-white" 
-              type="submit" 
+            <button
+              className="btn w-100 d-flex align-items-center justify-content-center text-white"
+              type="submit"
               disabled={loading}
               style={{
                 height: '48px',
@@ -322,10 +321,10 @@ function LoginPage() {
             </button>
 
             {/* Secondary Create Account Button */}
-            <button 
+            <button
               type="button"
               onClick={() => navigate('/signup')}
-              className="btn w-100 d-flex align-items-center justify-content-center mt-3" 
+              className="btn w-100 d-flex align-items-center justify-content-center mt-3"
               style={{
                 height: '48px',
                 backgroundColor: 'transparent',
@@ -344,7 +343,7 @@ function LoginPage() {
           </form>
 
           {/* Secure enterprise authentication card */}
-          <div 
+          <div
             className="mt-4 p-3.5 d-flex align-items-start gap-3.5"
             style={{
               backgroundColor: '#F8FAFC',
@@ -352,7 +351,7 @@ function LoginPage() {
               border: '1px solid #E5E7EB'
             }}
           >
-            <div 
+            <div
               className="d-flex align-items-center justify-content-center bg-blue-50 rounded-full flex-shrink-0"
               style={{ width: '36px', height: '36px' }}
             >

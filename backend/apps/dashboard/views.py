@@ -804,10 +804,19 @@ class RFQViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["get"], url_path="active-vendors")
     def active_vendors(self, request):
         from apps.vendors.models import Vendor as OfficialVendor
-        # Get active company names from registry
-        active_companies = OfficialVendor.objects.filter(status="active").values_list("company_name", flat=True)
-        # Find matching registered user-link profiles
-        vendors = Vendor.objects.filter(company_name__in=active_companies).order_by("company_name")
+        from apps.vendors.serializers import VendorWriteSerializer
+        
+        # Sync all active vendors in registry to ensure user & dashboard profiles exist
+        active_official = OfficialVendor.objects.filter(status="active")
+        serializer = VendorWriteSerializer()
+        for ov in active_official:
+            try:
+                serializer._sync_vendor_account(ov)
+            except Exception:
+                pass
+
+        # Return active dashboard vendor profiles
+        vendors = Vendor.objects.filter(status="active").order_by("company_name")
         return Response([
             {
                 "id": v.id,
@@ -815,6 +824,7 @@ class RFQViewSet(viewsets.ModelViewSet):
                 "contact_email": v.contact_email
             } for v in vendors
         ])
+
 
 
 # ── Quotation Module Endpoints ────────────────────────────────────────────

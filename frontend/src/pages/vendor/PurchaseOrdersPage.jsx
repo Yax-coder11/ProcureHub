@@ -469,20 +469,6 @@ export default function PurchaseOrdersPage() {
             <Download className="h-4 w-4" />
             Export
           </Button>
-
-          {/* Create PO CTA */}
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => {
-              setEditingPO(null)
-              setIsFormOpen(true)
-            }}
-            className="text-xs font-semibold gap-1.5"
-          >
-            <Plus className="h-4 w-4" />
-            Create Purchase Order
-          </Button>
         </div>
       </div>
 

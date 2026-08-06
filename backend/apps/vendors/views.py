@@ -154,6 +154,18 @@ class VendorViewSet(ModelViewSet):
         logs = vendor.activity_logs.select_related("performed_by").order_by("-created_at")[:50]
         return Response(VendorActivityLogSerializer(logs, many=True).data)
 
+    @action(detail=False, methods=["get"], url_path="stats")
+    def stats(self, request):
+        qs = Vendor.objects.exclude(status=Vendor.STATUS_ARCHIVED)
+        return Response({
+            "total": qs.count(),
+            "active": qs.filter(status=Vendor.STATUS_ACTIVE).count(),
+            "pending": qs.filter(status=Vendor.STATUS_INACTIVE).count(),
+            "inactive": qs.filter(status=Vendor.STATUS_INACTIVE).count(),
+            "blacklisted": qs.filter(status=Vendor.STATUS_BLACKLISTED).count(),
+        })
+
+
 
 class ActiveVendorListView(APIView):
     """

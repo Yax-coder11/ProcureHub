@@ -91,9 +91,17 @@ function StatsGrid({ stats }) {
   )
 }
 
-function QuickActions({ actions }) {
+function QuickActions({ actions, role }) {
   const navigate = useNavigate()
-  if (!actions?.length) return null
+
+  const filteredActions = (actions || []).filter((action) => {
+    if (role === 'vendor' && (action?.label?.toLowerCase().includes('purchase order') || action?.label?.toLowerCase().includes('po'))) {
+      return false
+    }
+    return true
+  })
+
+  if (!filteredActions?.length) return null
 
   const formatActionLabel = (label) => {
     const l = label.toLowerCase()
@@ -113,7 +121,7 @@ function QuickActions({ actions }) {
           Quick Actions
         </h6>
         <div className="d-flex flex-wrap gap-2">
-          {actions.map((action) => (
+          {filteredActions.map((action) => (
             <button
               key={action.label}
               onClick={() => navigate(action.path)}
@@ -229,7 +237,7 @@ function DashboardPage() {
           <StatsGrid stats={stats} />
 
           {/* Quick actions toolbar */}
-          <QuickActions actions={quickActions} />
+          <QuickActions actions={quickActions} role={role} />
 
           {/* Recharts Analytics Section */}
           <UniversalDashboardCharts charts={charts} isLoading={loading} role={role} />

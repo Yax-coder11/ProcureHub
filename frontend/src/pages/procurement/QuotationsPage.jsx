@@ -16,6 +16,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import SearchBar from '../../components/ui/SearchBar'
 import PageShell from '../../components/ui/PageShell'
 import StatusBadge from '../../components/ui/StatusBadge'
 import LoadingSpinner from '../../components/ui/LoadingSpinner'
@@ -77,6 +78,9 @@ export default function QuotationsPage() {
 
   // All-quotations list (used when selectedRfqId === 'all')
   const [allQuotations, setAllQuotations] = useState([])
+
+  // Search filter term
+  const [searchTerm, setSearchTerm] = useState('')
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -184,6 +188,30 @@ export default function QuotationsPage() {
     ? comparisonData.quotations
     : allQuotations
 
+  const filteredQuotations = displayQuotations.filter((q) => {
+    if (!searchTerm.trim()) return true
+    const term = searchTerm.toLowerCase().trim()
+    const rfqNum = String(q.rfq_number || (q.rfq ? `RFQ-${q.rfq}` : '') || '').toLowerCase()
+    const rfqTitle = String(q.rfq_title || '').toLowerCase()
+    const vendorUsername = String(q.vendor_username || '').toLowerCase()
+    const vendorName = String(q.vendor_name || '').toLowerCase()
+    const status = String(q.status || '').toLowerCase()
+    const notes = String(q.notes || '').toLowerCase()
+    const unitPrice = String(q.unit_price || '').toLowerCase()
+    const totalPrice = String(q.total_price || '').toLowerCase()
+
+    return (
+      rfqNum.includes(term) ||
+      rfqTitle.includes(term) ||
+      vendorUsername.includes(term) ||
+      vendorName.includes(term) ||
+      status.includes(term) ||
+      notes.includes(term) ||
+      unitPrice.includes(term) ||
+      totalPrice.includes(term)
+    )
+  })
+
   const winnerSelected = comparisonData?.winner_selected || false
   const submittedCount = comparisonData?.submitted_count ?? displayQuotations.filter(
     q => q.status === 'submitted' || q.status === 'under_review'
@@ -232,11 +260,11 @@ export default function QuotationsPage() {
         </div>
       </div>
 
-      {/* RFQ Selector */}
+      {/* RFQ Selector & Search */}
       <div className="card shadow-sm border-0 mb-4">
         <div className="card-body p-4">
           <div className="row align-items-center g-3">
-            <div className="col-12 col-md-6">
+            <div className="col-12 col-md-6 col-lg-5">
               <label className="form-label fw-bold small text-slate-700 mb-1">
                 Filter / Compare by RFQ
               </label>
@@ -254,8 +282,19 @@ export default function QuotationsPage() {
               </select>
             </div>
 
+            <div className="col-12 col-md-6 col-lg-4">
+              <label className="form-label fw-bold small text-slate-700 mb-1">
+                Search Proposals
+              </label>
+              <SearchBar
+                placeholder="Search RFQ, Vendor, Company, Status..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+
             {activeRfqDetail && (
-              <div className="col-12 col-md-6 border-start ps-md-4">
+              <div className="col-12 col-lg-3 border-start ps-lg-4">
                 <div className="d-flex align-items-center justify-content-between mb-1">
                   <span className="fw-bold text-slate-800">{activeRfqDetail.title}</span>
                   <StatusBadge status={activeRfqDetail.status} />
@@ -302,7 +341,7 @@ export default function QuotationsPage() {
               : `Bid Proposals for ${activeRfqDetail?.rfq_number || 'Selected RFQ'}`}
           </h5>
           <span className="badge bg-light text-dark border">
-            {displayQuotations.length} {displayQuotations.length === 1 ? 'Proposal' : 'Proposals'}
+            {filteredQuotations.length} {filteredQuotations.length === 1 ? 'Proposal' : 'Proposals'}
           </span>
         </div>
 
@@ -316,40 +355,44 @@ export default function QuotationsPage() {
               <i className="bi bi-exclamation-triangle-fill fs-2 d-block mb-2"></i>
               {error}
             </div>
-          ) : displayQuotations.length === 0 ? (
+          ) : filteredQuotations.length === 0 ? (
             <div className="py-5 text-center text-muted">
               <i className="bi bi-file-earmark-x fs-1 d-block mb-2 text-slate-300"></i>
-              <h6 className="fw-semibold text-slate-700">No Quotations Found</h6>
+              <h6 className="fw-semibold text-slate-700">
+                {searchTerm.trim() ? 'No matching records found' : 'No Quotations Found'}
+              </h6>
               <p className="text-xs text-slate-500 mb-0">
-                {selectedRfqId !== 'all'
+                {searchTerm.trim()
+                  ? `No quotation records match "${searchTerm}". Try clearing your search or updating search terms.`
+                  : selectedRfqId !== 'all'
                   ? 'Assigned vendors have not submitted bids for this RFQ yet. Winner selection is disabled.'
                   : 'No vendor quotations match the current filters.'}
               </p>
             </div>
           ) : (
-            <div className="table-responsive">
-              <table className="table table-hover align-middle mb-0" style={{ fontSize: '0.875rem' }}>
+            <div className="table-responsive overflow-x-auto w-full">
+              <table className="table table-hover align-middle mb-0 min-w-max w-full" style={{ minWidth: '1100px', fontSize: '0.875rem' }}>
                 <thead
                   className="text-uppercase text-slate-600"
                   style={{ fontSize: '0.72rem', letterSpacing: '0.04em', background: '#f1f5f9' }}
                 >
                   <tr>
-                    {selectedRfqId === 'all' && <th className="ps-4 py-3">RFQ</th>}
-                    <th className="ps-4 py-3">Vendor Name</th>
-                    <th className="py-3">Company Name</th>
-                    <th className="text-end py-3">Quoted Price</th>
-                    <th className="text-center py-3">Qty</th>
-                    <th className="text-end py-3">Total Price</th>
-                    <th className="py-3">Delivery Time</th>
-                    <th className="py-3">Warranty</th>
-                    <th className="py-3">Remarks</th>
-                    <th className="py-3">Submission Date</th>
-                    <th className="py-3">Status</th>
-                    <th className="text-center pe-4 py-3">Action</th>
+                    {selectedRfqId === 'all' && <th className="ps-4 py-3 whitespace-nowrap">RFQ</th>}
+                    <th className="ps-4 py-3 whitespace-nowrap">Vendor Name</th>
+                    <th className="py-3 whitespace-nowrap">Company Name</th>
+                    <th className="text-end py-3 whitespace-nowrap">Quoted Price</th>
+                    <th className="text-center py-3 whitespace-nowrap">Qty</th>
+                    <th className="text-end py-3 whitespace-nowrap">Total Price</th>
+                    <th className="py-3 whitespace-nowrap">Delivery Time</th>
+                    <th className="py-3 whitespace-nowrap">Warranty</th>
+                    <th className="py-3 whitespace-nowrap">Remarks</th>
+                    <th className="py-3 whitespace-nowrap">Submission Date</th>
+                    <th className="py-3 whitespace-nowrap">Status</th>
+                    <th className="text-center pe-4 py-3 whitespace-nowrap">Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {displayQuotations.map((q) => {
+                  {filteredQuotations.map((q) => {
                     const isWinner  = q.status === 'accepted' || q.status === 'selected'
                     const isRejected = q.status === 'rejected'
                     const eligible  = canSelectWinner(q)

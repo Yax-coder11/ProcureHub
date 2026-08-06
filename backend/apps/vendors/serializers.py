@@ -158,6 +158,14 @@ class VendorWriteSerializer(serializers.ModelSerializer):
             "status",
         )
 
+    def to_internal_value(self, data):
+        if "category" in data and isinstance(data["category"], str) and not data["category"].isdigit():
+            cat_name = data["category"].strip()
+            cat, _ = VendorCategory.objects.get_or_create(name=cat_name)
+            data = data.copy()
+            data["category"] = cat.id
+        return super().to_internal_value(data)
+
     def validate_email(self, value):
         qs = Vendor.objects.filter(email__iexact=value)
         if self.instance:
@@ -189,11 +197,14 @@ class VendorWriteSerializer(serializers.ModelSerializer):
             vendor.created_by = request.user
         vendor.save()
 
+        # Automatically sync / create User account and Dashboard Vendor profile
+        self._sync_vendor_account(vendor)
+
         # Write initial activity log
         VendorActivityLog.objects.create(
             vendor=vendor,
             action=VendorActivityLog.ACTION_CREATE,
-            detail=f"Vendor {vendor.vendor_code} ({vendor.company_name}) created.",
+            detail=f"Vendor {vendor.vendor_code} ({vendor.company_name}) created and user account registered.",
             performed_by=request.user if request else None,
         )
         return vendor
@@ -205,6 +216,9 @@ class VendorWriteSerializer(serializers.ModelSerializer):
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         instance.save()
+
+        # Automatically sync User account and Dashboard Vendor profile
+        self._sync_vendor_account(instance)
 
         # Determine log action
         new_status = instance.status
@@ -222,3 +236,60 @@ class VendorWriteSerializer(serializers.ModelSerializer):
             performed_by=request.user if request else None,
         )
         return instance
+
+    def _sync_vendor_account(self, vendor):
+        from django.contrib.auth import get_user_model
+        from django.db.models import Q
+        from apps.dashboard.models import Vendor as DashboardVendor
+
+        User = get_user_model()
+        email = (vendor.email or "").strip().lower()
+        if not email:
+            return
+
+        # Check if User exists
+        user = User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).first()
+        if not user:
+            user = User.objects.create(
+                username=email,
+                email=email,
+                first_name=vendor.contact_person or vendor.company_name,
+                role="vendor",
+                is_active=(vendor.status != Vendor.STATUS_ARCHIVED),
+            )
+            user.set_password("Vendor@1234")
+            user.save()
+        else:
+            is_active = (vendor.status != Vendor.STATUS_ARCHIVED)
+            if user.is_active != is_active:
+                user.is_active = is_active
+                user.save(update_fields=["is_active"])
+
+        # Check if Dashboard Vendor profile exists
+        dash_vendor = DashboardVendor.objects.filter(user=user).first()
+        dash_status = "active" if vendor.status == Vendor.STATUS_ACTIVE else "inactive"
+
+        if not dash_vendor:
+            # Also check by company_name if unlinked
+            dash_vendor = DashboardVendor.objects.filter(company_name__iexact=vendor.company_name).first()
+            if dash_vendor and not dash_vendor.user:
+                dash_vendor.user = user
+                dash_vendor.contact_email = email
+                dash_vendor.status = dash_status
+                dash_vendor.save()
+            elif not dash_vendor:
+                DashboardVendor.objects.create(
+                    user=user,
+                    company_name=vendor.company_name,
+                    contact_email=email,
+                    contact_phone=vendor.phone or "",
+                    address=f"{vendor.address}, {vendor.city}, {vendor.state} {vendor.pincode}".strip(", "),
+                    status=dash_status,
+                )
+        else:
+            dash_vendor.company_name = vendor.company_name
+            dash_vendor.contact_email = email
+            dash_vendor.contact_phone = vendor.phone or ""
+            dash_vendor.status = dash_status
+            dash_vendor.save()
+

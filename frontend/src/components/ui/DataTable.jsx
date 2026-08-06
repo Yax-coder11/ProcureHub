@@ -5,12 +5,12 @@ function DataTable({ columns = [], rows = [], emptyMessage = 'No records found.'
 
   return (
     <div className="card shadow-sm border-0">
-      <div className="table-responsive">
-        <table className="table table-hover align-middle mb-0">
+      <div className="table-responsive overflow-x-auto w-full">
+        <table className="table table-hover align-middle mb-0 min-w-max w-full" style={{ minWidth: '950px' }}>
           <thead className="table-light">
             <tr>
               {columns.map((column) => (
-                <th key={column.key}>{column.label}</th>
+                <th key={column.key} className="whitespace-nowrap">{column.label}</th>
               ))}
             </tr>
           </thead>

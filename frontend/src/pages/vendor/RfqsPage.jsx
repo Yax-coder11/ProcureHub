@@ -48,28 +48,67 @@ export default function RfqsPage() {
     setLoading(true)
     setError(null)
     try {
-      const params = {
-        page,
-        page_size: pageSize,
-        sort_by: sortBy,
-      }
-      if (debouncedSearch) params.search = debouncedSearch
-      if (statusFilter !== 'all') params.status = statusFilter
-      if (priorityFilter !== 'all') params.priority = priorityFilter
-
-      const data = await rfqService.getAssignedRfqs(params)
+      const data = await rfqService.getAssignedRfqs({ page_size: 200 })
       setRfqs(data.results || [])
-      setCount(data.count || 0)
     } catch (err) {
       setError(err?.response?.data?.detail || 'Failed to fetch assigned RFQs.')
     } finally {
       setLoading(false)
     }
-  }, [page, pageSize, sortBy, debouncedSearch, statusFilter, priorityFilter])
+  }, [])
 
   useEffect(() => {
     fetchRfqs()
   }, [fetchRfqs])
+
+  // Real-time client-side search, filter, and sort
+  const filteredRfqs = rfqs.filter((rfq) => {
+    if (statusFilter !== 'all' && rfq.status !== statusFilter) return false
+    if (priorityFilter !== 'all' && rfq.priority !== priorityFilter) return false
+    if (!searchTerm.trim()) return true
+
+    const term = searchTerm.toLowerCase().trim()
+    const rfqNum = String(rfq.rfq_number || '').toLowerCase()
+    const title = String(rfq.title || '').toLowerCase()
+    const desc = String(rfq.description || '').toLowerCase()
+    const cat = String(rfq.category || '').toLowerCase()
+    const status = String(rfq.status || '').toLowerCase()
+    const priority = String(rfq.priority || '').toLowerCase()
+    const officer = String(rfq.created_by_username || '').toLowerCase()
+
+    return (
+      rfqNum.includes(term) ||
+      title.includes(term) ||
+      desc.includes(term) ||
+      cat.includes(term) ||
+      status.includes(term) ||
+      priority.includes(term) ||
+      officer.includes(term)
+    )
+  })
+
+  const sortedRfqs = [...filteredRfqs].sort((a, b) => {
+    const isDesc = sortBy.startsWith('-')
+    const key = isDesc ? sortBy.slice(1) : sortBy
+
+    let valA = a[key]
+    let valB = b[key]
+
+    if (valA === undefined || valA === null) valA = ''
+    if (valB === undefined || valB === null) valB = ''
+
+    if (typeof valA === 'string') valA = valA.toLowerCase()
+    if (typeof valB === 'string') valB = valB.toLowerCase()
+
+    if (valA < valB) return isDesc ? 1 : -1
+    if (valA > valB) return isDesc ? -1 : 1
+    return 0
+  })
+
+  const totalFilteredCount = sortedRfqs.length
+  const totalPages = Math.max(1, Math.ceil(totalFilteredCount / pageSize))
+  const currentPage = Math.min(page, totalPages)
+  const paginatedRfqs = sortedRfqs.slice((currentPage - 1) * pageSize, currentPage * pageSize)
 
   // Fetch single RFQ details
   const fetchRfqDetail = useCallback(async (id) => {
@@ -110,8 +149,6 @@ export default function RfqsPage() {
       : 'secondary'
     return <span className={`badge bg-${color}`}>{priority.toUpperCase()}</span>
   }
-
-  const totalPages = Math.ceil(count / pageSize)
 
   // Render Detailed View
   if (selectedRfqId) {
@@ -348,28 +385,28 @@ export default function RfqsPage() {
                     ),
                   },
                 ]}
-                rows={rfqs}
-                emptyMessage="No assigned RFQs match your filters."
+                rows={paginatedRfqs}
+                emptyMessage={searchTerm.trim() ? "No matching records found" : "No assigned RFQs match your filters."}
               />
 
               {/* Pagination Controls */}
               {totalPages > 1 && (
                 <div className="d-flex justify-content-between align-items-center mt-3">
                   <span className="text-muted small">
-                    Showing Page {page} of {totalPages} ({count} RFQs total)
+                    Showing Page {currentPage} of {totalPages} ({totalFilteredCount} RFQs total)
                   </span>
                   <div className="d-flex gap-2">
                     <button
                       className="btn btn-sm btn-outline-secondary"
-                      disabled={page === 1}
-                      onClick={() => setPage((prev) => prev - 1)}
+                      disabled={currentPage === 1}
+                      onClick={() => setPage((prev) => Math.max(1, prev - 1))}
                     >
                       Previous
                     </button>
                     <button
                       className="btn btn-sm btn-outline-secondary"
-                      disabled={page === totalPages}
-                      onClick={() => setPage((prev) => prev + 1)}
+                      disabled={currentPage === totalPages}
+                      onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
                     >
                       Next
                     </button>
