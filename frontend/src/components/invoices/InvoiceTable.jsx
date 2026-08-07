@@ -86,15 +86,15 @@ export function InvoiceTable({
 
   const getStatusBadgeVariant = (status) => {
     switch (status) {
-      case 'paid':        return 'success';
-      case 'verified':    return 'info';
+      case 'paid': return 'success';
+      case 'verified': return 'info';
       case 'partially_paid':
       case 'pending_payment': return 'warning';
-      case 'overdue':     return 'danger';
-      case 'cancelled':   return 'danger';
+      case 'overdue': return 'danger';
+      case 'cancelled': return 'danger';
       case 'submitted':
-      case 'pending':     return 'warning';
-      default:            return 'default';
+      case 'pending': return 'warning';
+      default: return 'default';
     }
   };
 
@@ -201,7 +201,7 @@ export function InvoiceTable({
         <div className="overflow-x-auto relative min-h-[200px]">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr 
+              <tr
                 className="border-b sticky top-0 z-10 backdrop-blur-sm"
                 style={{
                   backgroundColor: '#F8FAFC',
@@ -289,9 +289,8 @@ export function InvoiceTable({
                   return (
                     <tr
                       key={row.id}
-                      className={`hover:bg-slate-50/50 dark:hover:bg-slate-850/10 transition-colors duration-200 ${
-                        idx % 2 === 0 ? '' : 'bg-slate-50/20 dark:bg-slate-900/10'
-                      } ${isPaid ? 'opacity-80' : ''}`}
+                      className={`hover:bg-slate-50/50 dark:hover:bg-slate-850/10 transition-colors duration-200 ${idx % 2 === 0 ? '' : 'bg-slate-50/20 dark:bg-slate-900/10'
+                        }`}
                     >
                       {/* Checkbox */}
                       <td className="p-4 text-center">
@@ -315,7 +314,7 @@ export function InvoiceTable({
 
                       {/* PO Number */}
                       {visibleColumns.purchaseOrderNumber && (
-                        <td className="p-4 font-mono text-slate-600 dark:text-slate-400">
+                        <td className="p-4 font-mono text-slate-800 dark:text-slate-200 font-medium">
                           {row.purchaseOrderNumber || '—'}
                         </td>
                       )}
@@ -324,8 +323,8 @@ export function InvoiceTable({
                       {visibleColumns.vendorName && (
                         <td className="p-4">
                           <div className="flex items-center gap-2">
-                            <Building2 className="h-3.5 w-3.5 text-slate-400 flex-shrink-0" />
-                            <span className="font-medium text-slate-800 dark:text-slate-300 truncate max-w-[140px]">
+                            <Building2 className="h-3.5 w-3.5 text-slate-800 dark:text-slate-200 flex-shrink-0" />
+                            <span className="font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[140px]">
                               {row.vendorName || '—'}
                             </span>
                           </div>
@@ -334,21 +333,21 @@ export function InvoiceTable({
 
                       {/* Amount */}
                       {visibleColumns.amount && (
-                        <td className="p-4 text-right font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                        <td className="p-4 text-right font-mono font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                           {formatCurrency(row.amount)}
                         </td>
                       )}
 
                       {/* Invoice Date */}
                       {visibleColumns.invoiceDate && (
-                        <td className="p-4 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                        <td className="p-4 text-slate-800 dark:text-slate-200 font-medium whitespace-nowrap">
                           {formatDate(row.createdAt)}
                         </td>
                       )}
 
                       {/* Due Date */}
                       {visibleColumns.dueDate && (
-                        <td className="p-4 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                        <td className="p-4 text-slate-800 dark:text-slate-200 font-medium whitespace-nowrap">
                           {formatDate(row.dueDate)}
                         </td>
                       )}
@@ -366,12 +365,12 @@ export function InvoiceTable({
                       {visibleColumns.paymentDate && (
                         <td className="p-4 whitespace-nowrap">
                           {isPaid && row.paymentDate ? (
-                            <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
+                            <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-semibold">
                               <ShieldCheck className="h-3.5 w-3.5" />
                               {formatDate(row.paymentDate)}
                             </span>
                           ) : (
-                            <span className="text-slate-400 dark:text-slate-600">—</span>
+                            <span className="text-slate-500 dark:text-slate-500">—</span>
                           )}
                         </td>
                       )}
@@ -472,7 +471,7 @@ export function InvoiceTable({
         </div>
 
         {/* Pagination Controls */}
-        <div 
+        <div
           className="px-4 py-3 border-t flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
           style={{
             backgroundColor: '#FFFFFF',
