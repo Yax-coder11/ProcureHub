@@ -7,11 +7,16 @@ import { Input } from '../ui/input';
 import { Select } from '../ui/select';
 import { Button } from '../ui/button';
 import { paymentService } from '../../services/paymentService';
+import { getTodayDateString, isValidFutureOrTodayDate } from '../../utils/dateValidation';
 
 const paymentFormSchema = z.object({
   invoiceId: z.string().min(1, 'Invoice selection is required'),
   amount: z.number({ coerce: true }).min(1, 'Payment amount must be greater than 0'),
-  paymentDate: z.string().min(1, 'Payment date is required'),
+  paymentDate: z.string()
+    .min(1, 'Payment date is required')
+    .refine(val => isValidFutureOrTodayDate(val), {
+      message: 'Payment date cannot be in the past'
+    }),
   paymentMethod: z.enum(['bank_transfer', 'cheque', 'upi', 'credit_card', 'cash', 'other']),
   transactionId: z.string().min(1, 'Transaction/Reference ID is required'),
   remarks: z.string().optional(),
@@ -152,6 +157,7 @@ export function PaymentForm({ isOpen, onClose, onSubmit, initialInvoice }) {
             <Input
               label="Payment Date *"
               type="date"
+              min={getTodayDateString()}
               error={errors.paymentDate?.message}
               {...register('paymentDate')}
             />

@@ -52,9 +52,9 @@ function StatCard({ title, value, detail, icon, tone = 'primary' }) {
   // Soft-saturated icon backdrops
   const toneMap = {
     primary:   { bg: 'rgba(37, 99, 235, 0.08)', text: '#2563EB' },
-    success:   { bg: 'rgba(22, 163, 74, 0.08)',  text: '#16A34A' },
-    warning:   { bg: 'rgba(245, 158, 11, 0.08)', text: '#D97706' },
-    danger:    { bg: 'rgba(239, 68, 68, 0.08)',  text: '#EF4444' },
+    success:   { bg: 'rgba(34, 197, 94, 0.12)',  text: '#22C55E' },
+    warning:   { bg: 'rgba(245, 158, 11, 0.12)', text: '#F59E0B' },
+    danger:    { bg: 'rgba(239, 68, 68, 0.12)',  text: '#EF4444' },
     info:      { bg: 'rgba(139, 92, 246, 0.08)', text: '#8B5CF6' },
     secondary: { bg: 'rgba(100, 116, 139, 0.08)', text: '#64748B' },
   }

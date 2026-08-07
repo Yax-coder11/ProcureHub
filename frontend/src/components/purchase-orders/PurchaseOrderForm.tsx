@@ -9,6 +9,7 @@ import { Dialog } from '../ui/dialog';
 import { Input } from '../ui/input';
 import { Select } from '../ui/select';
 import { Button } from '../ui/button';
+import { getTodayDateString, isDateValidForSubmission } from '../../utils/dateValidation';
 
 // Form validation schema
 const lineItemSchema = z.object({
@@ -91,6 +92,25 @@ export function PurchaseOrderForm({
     };
   }, [initialData]);
 
+  const schema = React.useMemo(() => {
+    return z.object({
+      supplierId: z.string().min(1, 'Supplier selection is required'),
+      rfqId: z.string().optional(),
+      quotationId: z.string().optional(),
+      deliveryAddress: z.string().min(5, 'Delivery address must be at least 5 characters'),
+      expectedDeliveryDate: z.string()
+        .min(1, 'Expected delivery date is required')
+        .refine(val => isDateValidForSubmission(val, initialData?.expectedDeliveryDate), {
+          message: 'Expected delivery date cannot be in the past'
+        }),
+      priority: z.enum(['low', 'medium', 'high', 'urgent'] as const),
+      paymentTerms: z.string().min(1, 'Payment terms are required'),
+      shippingCost: z.coerce.number().min(0, 'Shipping cost cannot be negative'),
+      notes: z.string().optional(),
+      lineItems: z.array(lineItemSchema).min(1, 'At least one line item is required'),
+    });
+  }, [initialData]);
+
   const {
     register,
     control,
@@ -100,7 +120,7 @@ export function PurchaseOrderForm({
     reset,
     formState: { errors },
   } = useForm<POFormValues>({
-    resolver: zodResolver(poFormSchema) as any,
+    resolver: zodResolver(schema) as any,
     defaultValues,
   });
 
@@ -214,6 +234,7 @@ export function PurchaseOrderForm({
             <Input
               label="Expected Delivery Date"
               type="date"
+              min={getTodayDateString()}
               error={errors.expectedDeliveryDate?.message}
               {...register('expectedDeliveryDate')}
               className="dark:bg-slate-850 dark:border-slate-800 dark:text-slate-100"
