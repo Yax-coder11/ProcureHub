@@ -108,12 +108,12 @@ function LandingPage() {
 
           {/* Navigation Actions */}
           <div className="flex items-center gap-6">
-            <Link 
+            {/* <Link 
               to="/login"
               className="text-sm font-medium brand-link text-decoration-none"
             >
               Login
-            </Link>
+            </Link> */}
             <Link 
               to="/login"
               className="group inline-flex items-center gap-1 text-xs uppercase tracking-wider font-bold glass-btn-primary px-5 py-2.5 rounded-lg text-decoration-none text-center"
