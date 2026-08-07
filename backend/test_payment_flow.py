@@ -60,11 +60,14 @@ invoice.status = 'verified'
 invoice.save()
 print(f"Invoice status updated to: {invoice.status}")
 
+from django.utils import timezone
+today_str = str(timezone.localdate())
+
 # 2. Record Partial Payment (INR 40,000 out of INR 100,000)
 res_partial = client.post('/api/dashboard/payments/', data={
     'invoice': invoice.id,
     'amount': 40000.00,
-    'payment_date': '2026-08-02',
+    'payment_date': today_str,
     'payment_method': 'bank_transfer',
     'transaction_id': 'UTR222222',
     'remarks': 'First installment'
@@ -83,7 +86,7 @@ assert invoice.status == 'partially_paid', f"Expected partially_paid, got {invoi
 res_over = client.post('/api/dashboard/payments/', data={
     'invoice': invoice.id,
     'amount': 70000.00,
-    'payment_date': '2026-08-03',
+    'payment_date': today_str,
     'payment_method': 'upi',
     'transaction_id': 'UPI333333'
 }, format='json')
@@ -96,7 +99,7 @@ print("Overpayment successfully prevented!")
 res_final = client.post('/api/dashboard/payments/', data={
     'invoice': invoice.id,
     'amount': 60000.00,
-    'payment_date': '2026-08-03',
+    'payment_date': today_str,
     'payment_method': 'bank_transfer',
     'transaction_id': 'UTR444444',
     'remarks': 'Final clearance'

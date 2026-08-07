@@ -5,7 +5,7 @@ from django.db import models
 class VendorCategory(models.Model):
     """
     Lookup table for vendor categories (e.g. IT, Office Supplies, Logistics).
-    Managed by admin/procurement officers.
+    Managed by procurement officers.
     """
 
     name = models.CharField(max_length=100, unique=True)

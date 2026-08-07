@@ -75,7 +75,7 @@ def _build_charts_data(user):
     if user.role == "vendor":
         return _build_vendor_charts_data(user)
 
-    # ── Procurement Officer / Manager / Admin charts (system-wide) ──────────
+    # ── Procurement Officer / Manager charts (system-wide) ──────────────────
 
     # 1. RFQ Status distribution
     rfq_counts = RFQ.objects.values("status").annotate(count=db_models.Count("id"))
@@ -267,87 +267,7 @@ def _noop(_user):
     return [], []
 
 
-def _build_admin(user):
-    stats = [
-        {
-            "key": "total_users",
-            "title": "Total Users",
-            "value": User.objects.count(),
-            "detail": f"{User.objects.filter(is_active=True).count()} active",
-            "icon": "bi-people",
-            "tone": "primary",
-        },
-        {
-            "key": "total_vendors",
-            "title": "Total Vendors",
-            "value": Vendor.objects.count(),
-            "detail": f"{Vendor.objects.filter(status='active').count()} active",
-            "icon": "bi-building",
-            "tone": "info",
-        },
-        {
-            "key": "open_rfqs",
-            "title": "Open RFQs",
-            "value": RFQ.objects.exclude(status__in=["approved", "closed", "rejected"]).count(),
-            "detail": f"{RFQ.objects.filter(status='open').count()} unassigned",
-            "icon": "bi-file-earmark-text",
-            "tone": "warning",
-        },
-        {
-            "key": "pending_approvals",
-            "title": "Pending Approvals",
-            "value": PurchaseOrder.objects.filter(status="pending_approval").count(),
-            "detail": "Purchase orders awaiting approval",
-            "icon": "bi-check-circle",
-            "tone": "danger",
-        },
-        {
-            "key": "purchase_orders",
-            "title": "Purchase Orders",
-            "value": PurchaseOrder.objects.count(),
-            "detail": f"{PurchaseOrder.objects.filter(status='approved').count()} approved",
-            "icon": "bi-bag-check",
-            "tone": "success",
-        },
-        {
-            "key": "total_invoices",
-            "title": "Invoices",
-            "value": Invoice.objects.count(),
-            "detail": f"{Invoice.objects.filter(status='pending_payment').count()} pending payment",
-            "icon": "bi-receipt",
-            "tone": "secondary",
-        },
-    ]
 
-    rfqs = RFQ.objects.select_related("created_by").prefetch_related("assigned_vendors").order_by("-created_at")[:10]
-    pos = PurchaseOrder.objects.select_related("vendor", "created_by").order_by("-created_at")[:10]
-
-    activities = [
-        {
-            "section": "Recent RFQs",
-            "columns": [
-                {"key": "title",               "label": "Title"},
-                {"key": "created_by_username", "label": "Created By"},
-                {"key": "vendor_name",         "label": "Assigned Vendor"},
-                {"key": "status",              "label": "Status"},
-                {"key": "created_at",          "label": "Date"},
-            ],
-            "rows": RFQSerializer(rfqs, many=True).data,
-        },
-        {
-            "section": "Recent Purchase Orders",
-            "columns": [
-                {"key": "po_number",           "label": "PO Number"},
-                {"key": "vendor_name",         "label": "Vendor"},
-                {"key": "total_amount",        "label": "Amount"},
-                {"key": "status",              "label": "Status"},
-                {"key": "created_by_username", "label": "Requested By"},
-            ],
-            "rows": PurchaseOrderSerializer(pos, many=True).data,
-        },
-    ]
-
-    return stats, activities
 
 
 def _build_procurement(user):
@@ -689,7 +609,6 @@ def _vendor_no_profile():
 
 # Map role → builder function
 _ROLE_BUILDERS = {
-    "admin": _build_admin,
     "procurement_officer": _build_procurement,
     "manager": _build_manager,
     "vendor": _build_vendor,
@@ -732,7 +651,7 @@ class RFQViewSet(viewsets.ModelViewSet):
                 return RFQ.objects.none()
             queryset = RFQ.objects.filter(assigned_vendors=vendor)
         else:
-            # procurement officer, manager, admin see all RFQs
+            # procurement officer, manager see all RFQs
             queryset = RFQ.objects.all()
 
         queryset = queryset.select_related("created_by").prefetch_related("assigned_vendors")
@@ -787,18 +706,18 @@ class RFQViewSet(viewsets.ModelViewSet):
         return queryset
 
     def perform_create(self, serializer):
-        if self.request.user.role not in ["procurement_officer", "admin"]:
-            raise PermissionDenied("Only procurement officers or admins can create RFQs.")
+        if self.request.user.role != "procurement_officer":
+            raise PermissionDenied("Only procurement officers can create RFQs.")
         serializer.save(created_by=self.request.user)
 
     def perform_update(self, serializer):
-        if self.request.user.role not in ["procurement_officer", "admin", "manager"]:
-            raise PermissionDenied("Only procurement officers, managers, or admins can edit RFQs.")
+        if self.request.user.role not in ["procurement_officer", "manager"]:
+            raise PermissionDenied("Only procurement officers or managers can edit RFQs.")
         serializer.save()
 
     def perform_destroy(self, instance):
-        if self.request.user.role not in ["procurement_officer", "admin"]:
-            raise PermissionDenied("Only procurement officers or admins can delete RFQs.")
+        if self.request.user.role != "procurement_officer":
+            raise PermissionDenied("Only procurement officers can delete RFQs.")
         instance.delete()
 
     @action(detail=False, methods=["get"], url_path="active-vendors")
@@ -848,7 +767,7 @@ class VendorQuotationListCreateView(generics.ListCreateAPIView):
                 return Quotation.objects.none()
             queryset = Quotation.objects.filter(vendor=vendor).select_related("rfq", "vendor")
         else:
-            # procurement officer, manager, admin see all quotations
+            # procurement officer, manager see all quotations
             queryset = Quotation.objects.all().select_related("rfq", "vendor")
             
         # Filter by RFQ
@@ -958,7 +877,7 @@ class VendorQuotationDetailView(generics.RetrieveUpdateDestroyAPIView):
                 
             serializer.save()
         else:
-            # procurement / admin can update status
+            # procurement officer / manager can update status
             serializer.save()
 
 
@@ -991,8 +910,8 @@ class SelectWinningQuotationView(generics.GenericAPIView):
 
     def post(self, request, pk, *args, **kwargs):
         user = request.user
-        if user.role not in ["procurement_officer", "manager", "admin"]:
-            raise PermissionDenied("Only procurement officers, managers, or admins can select a winning quotation.")
+        if user.role not in ["procurement_officer", "manager"]:
+            raise PermissionDenied("Only procurement officers or managers can select a winning quotation.")
 
         from django.shortcuts import get_object_or_404
         from django.db import transaction
@@ -1052,14 +971,14 @@ class RFQQuotationComparisonView(generics.GenericAPIView):
     GET /dashboard/rfqs/<rfq_pk>/compare-quotations/
     Returns only SUBMITTED quotations for a given RFQ so the Procurement Officer
     can perform a side-by-side comparison and select a winner.
-    Accessible to procurement_officer, manager, and admin only.
+    Accessible to procurement_officer and manager only.
     """
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, rfq_pk, *args, **kwargs):
         user = request.user
-        if user.role not in ["procurement_officer", "manager", "admin"]:
-            raise PermissionDenied("Only procurement officers, managers, or admins can compare quotations.")
+        if user.role not in ["procurement_officer", "manager"]:
+            raise PermissionDenied("Only procurement officers or managers can compare quotations.")
 
         from django.shortcuts import get_object_or_404
         rfq = get_object_or_404(RFQ, pk=rfq_pk)
@@ -1137,8 +1056,8 @@ class PurchaseOrderListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         user = self.request.user
-        if user.role not in ["procurement_officer", "admin"]:
-            raise PermissionDenied("Only procurement officers or admins can generate Purchase Orders.")
+        if user.role != "procurement_officer":
+            raise PermissionDenied("Only procurement officers can generate Purchase Orders.")
 
         quotation_id = self.request.data.get("quotation") or self.request.data.get("quotation_id")
         rfq_id = self.request.data.get("rfq")
@@ -1335,8 +1254,8 @@ class ApprovePurchaseOrderView(generics.GenericAPIView):
 
     def post(self, request, pk, *args, **kwargs):
         user = request.user
-        if user.role not in ["manager", "admin"]:
-            raise PermissionDenied("Only managers or admins can approve Purchase Orders.")
+        if user.role != "manager":
+            raise PermissionDenied("Only managers can approve Purchase Orders.")
 
         from django.shortcuts import get_object_or_404
         from django.db import transaction
@@ -1381,8 +1300,8 @@ class RejectPurchaseOrderView(generics.GenericAPIView):
 
     def post(self, request, pk, *args, **kwargs):
         user = request.user
-        if user.role not in ["manager", "admin"]:
-            raise PermissionDenied("Only managers or admins can reject Purchase Orders.")
+        if user.role != "manager":
+            raise PermissionDenied("Only managers can reject Purchase Orders.")
 
         from django.shortcuts import get_object_or_404
         from django.db import transaction
@@ -1419,8 +1338,8 @@ class ResubmitPurchaseOrderView(generics.GenericAPIView):
 
     def patch(self, request, pk, *args, **kwargs):
         user = request.user
-        if user.role not in ["procurement_officer", "admin"]:
-            raise PermissionDenied("Only Procurement Officers or admins can resubmit Purchase Orders.")
+        if user.role != "procurement_officer":
+            raise PermissionDenied("Only Procurement Officers can resubmit Purchase Orders.")
 
         from django.shortcuts import get_object_or_404
 
@@ -1573,8 +1492,8 @@ class VerifyInvoiceView(generics.GenericAPIView):
 
     def post(self, request, pk, *args, **kwargs):
         user = request.user
-        if user.role not in ["procurement_officer", "manager", "admin"]:
-            raise PermissionDenied("Only procurement officers, managers, or admins can verify invoices.")
+        if user.role not in ["procurement_officer", "manager"]:
+            raise PermissionDenied("Only procurement officers or managers can verify invoices.")
 
         from django.shortcuts import get_object_or_404
         invoice = get_object_or_404(Invoice, pk=pk)
@@ -1593,8 +1512,8 @@ class PayInvoiceView(generics.GenericAPIView):
 
     def post(self, request, pk, *args, **kwargs):
         user = request.user
-        if user.role not in ["procurement_officer", "manager", "admin"]:
-            raise PermissionDenied("Only procurement officers, managers, or admins can mark invoices as paid.")
+        if user.role not in ["procurement_officer", "manager"]:
+            raise PermissionDenied("Only procurement officers or managers can mark invoices as paid.")
 
         from django.shortcuts import get_object_or_404
         from django.utils import timezone
@@ -1717,8 +1636,8 @@ class PaymentListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         user = self.request.user
-        if user.role not in ["procurement_officer", "admin", "manager"]:
-            raise PermissionDenied("Only Procurement Officers or Admins can record payments.")
+        if user.role not in ["procurement_officer", "manager"]:
+            raise PermissionDenied("Only Procurement Officers or Managers can record payments.")
         serializer.save(created_by=user, status="completed")
 
 

@@ -43,11 +43,6 @@ function renderCell(col, row) {
 // ---------------------------------------------------------------------------
 
 const ROLE_META = {
-  admin: {
-    title: 'Administration Workspace',
-    roleName: 'Administrator',
-    subtitle: 'System-wide logistical overview. All counts are live from the database.',
-  },
   procurement_officer: {
     title: 'Procurement Workspace',
     roleName: 'Procurement Officer',
@@ -191,8 +186,8 @@ function DashboardPage() {
   const displayGreeting = user.first_name || user.username || 'Officer'
   const greetingText = `Welcome, ${meta.roleName}`
 
-  // Only admin and vendor see the Recent Activity card
-  const showActivity = role === 'admin' || role === 'vendor'
+  // Only vendor sees the Recent Activity card
+  const showActivity = role === 'vendor'
 
   return (
     <PageShell

@@ -5,13 +5,12 @@ class VendorModulePermission(BasePermission):
     """
     Permission matrix for the Vendor Management module:
 
-      Admin              — full CRUD + archive
       Procurement Officer — full CRUD + archive
       Manager            — read-only (GET, HEAD, OPTIONS)
       Vendor (user role) — no access
     """
 
-    FULL_ACCESS_ROLES = {"admin", "procurement_officer"}
+    FULL_ACCESS_ROLES = {"procurement_officer"}
     READ_ONLY_ROLES   = {"manager"}
 
     def has_permission(self, request, view):

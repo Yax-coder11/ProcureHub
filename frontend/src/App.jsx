@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route } from 'react-router-dom'
 
 // ── Auth pages ────────────────────────────────────────────────────────────
 import LoginPage from './pages/LoginPage'
@@ -6,21 +6,8 @@ import SignupPage from './pages/SignupPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import LandingPage from './pages/LandingPage'
 
-// ── Shared dashboard (one component, four roles) ─────────────────────────
+// ── Shared dashboard (one component, three roles) ─────────────────────────
 import DashboardPage from './pages/DashboardPage'
-
-// ── Admin pages ───────────────────────────────────────────────────────────
-import UsersPage from './pages/admin/UsersPage'
-import SettingsPage from './pages/admin/SettingsPage'
-import AdminVendorsPage from './pages/admin/VendorsPage'
-import AdminRfqsPage from './pages/admin/RfqsPage'
-import AdminQuotationsPage from './pages/admin/QuotationsPage'
-import AdminApprovalsPage from './pages/admin/ApprovalsPage'
-import AdminPOsPage from './pages/admin/PurchaseOrdersPage'
-import AdminInvoicesPage from './pages/admin/InvoicesPage'
-import AdminPaymentsPage from './pages/admin/PaymentsPage'
-import AdminReportsPage from './pages/admin/ReportsPage'
-import ActivityLogsPage from './pages/admin/ActivityLogsPage'
 
 // ── Procurement Officer pages ─────────────────────────────────────────────
 import RfqsPage from './pages/procurement/RfqsPage'
@@ -64,22 +51,6 @@ function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<DashboardLayout />}>
 
-          {/* ── Admin ─────────────────────────────────────────────── */}
-          <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
-            <Route path="/admin/dashboard" element={<DashboardPage />} />
-            <Route path="/admin/users" element={<UsersPage />} />
-            <Route path="/admin/vendors" element={<AdminVendorsPage />} />
-            <Route path="/admin/rfqs" element={<AdminRfqsPage />} />
-            <Route path="/admin/quotations" element={<AdminQuotationsPage />} />
-            <Route path="/admin/approvals" element={<AdminApprovalsPage />} />
-            <Route path="/admin/purchase-orders" element={<AdminPOsPage />} />
-            <Route path="/admin/invoices" element={<AdminInvoicesPage />} />
-            <Route path="/admin/payments" element={<AdminPaymentsPage />} />
-            <Route path="/admin/reports" element={<AdminReportsPage />} />
-            <Route path="/admin/activity-logs" element={<ActivityLogsPage />} />
-            <Route path="/admin/settings" element={<SettingsPage />} />
-          </Route>
-
           {/* ── Procurement Officer ──────────────────────────────── */}
           <Route element={<ProtectedRoute allowedRoles={['procurement_officer']} />}>
             <Route path="/procurement/dashboard" element={<DashboardPage />} />
@@ -90,7 +61,7 @@ function App() {
             <Route path="/procurement/invoices" element={<ProcInvoicesPage />} />
             <Route path="/procurement/payments" element={<ProcPaymentsPage />} />
             <Route path="/procurement/orders" element={<OrdersPage />} />
-            <Route path="/procurement/reports" element={<AdminReportsPage />} />
+            <Route path="/procurement/reports" element={<ReportsPage />} />
           </Route>
 
           {/* ── Manager ─────────────────────────────────────────── */}

@@ -201,25 +201,25 @@ export default function PurchaseOrdersPage() {
               <p className="text-xs text-slate-500 mb-0">No purchase orders match your active filters.</p>
             </div>
           ) : (
-            <div className="table-responsive">
-              <table className="table table-hover align-middle mb-0" style={{ fontSize: '0.875rem' }}>
+            <div className="table-responsive" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+              <table className="table table-hover align-middle mb-0" style={{ fontSize: '0.875rem', minWidth: '1020px' }}>
                 <thead
                   className="text-uppercase text-slate-600"
-                  style={{ fontSize: '0.72rem', letterSpacing: '0.04em', background: '#f1f5f9' }}
+                  style={{ fontSize: '0.72rem', letterSpacing: '0.04em', background: '#f1f5f9', whiteSpace: 'nowrap' }}
                 >
                   <tr>
-                    <th className="ps-3 py-3">PO Number</th>
-                    <th className="py-3">RFQ Reference</th>
-                    <th className="py-3">Vendor Name</th>
-                    <th className="text-end py-3">Total Amount</th>
-                    <th className="py-3">Requested By</th>
-                    <th className="py-3">Reviewed By</th>
-                    <th className="py-3">Created Date</th>
-                    <th className="py-3">Status</th>
-                    <th className="text-center pe-3 py-3">Actions</th>
+                    <th className="ps-3 py-3" style={{ minWidth: '140px' }}>PO Number</th>
+                    <th className="py-3" style={{ minWidth: '140px' }}>RFQ Reference</th>
+                    <th className="py-3" style={{ minWidth: '180px' }}>Vendor Name</th>
+                    <th className="text-end py-3" style={{ minWidth: '140px' }}>Total Amount</th>
+                    <th className="py-3" style={{ minWidth: '140px' }}>Requested By</th>
+                    <th className="py-3" style={{ minWidth: '140px' }}>Reviewed By</th>
+                    <th className="py-3" style={{ minWidth: '130px' }}>Created Date</th>
+                    <th className="py-3" style={{ minWidth: '130px' }}>Status</th>
+                    <th className="text-center pe-3 py-3" style={{ minWidth: '160px' }}>Actions</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody style={{ whiteSpace: 'nowrap' }}>
                   {pos.map((po) => (
                     <tr
                       key={po.id}

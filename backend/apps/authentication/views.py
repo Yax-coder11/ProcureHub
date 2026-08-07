@@ -5,13 +5,11 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from rest_framework.exceptions import PermissionDenied
 from .serializers import (
     LoginSerializer,
     PasswordChangeSerializer,
     RegisterSerializer,
     UserSerializer,
-    AdminUserCreateSerializer,
 )
 
 User = get_user_model()
@@ -21,25 +19,6 @@ class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = RegisterSerializer
     permission_classes = [permissions.AllowAny]
-
-
-class AdminUserManagementView(generics.ListCreateAPIView):
-    """
-    User Management endpoint accessible ONLY by existing Admins or Django Superusers.
-    Allows listing and creating accounts with ANY role, including 'admin'.
-    """
-    queryset = User.objects.all().order_by("-date_joined")
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get_serializer_class(self):
-        if self.request.method == "POST":
-            return AdminUserCreateSerializer
-        return UserSerializer
-
-    def check_permissions(self, request):
-        super().check_permissions(request)
-        if not (request.user.is_superuser or getattr(request.user, "role", None) == "admin"):
-            raise PermissionDenied("Only existing Admin accounts or Superusers can access User Management.")
 
 
 class LoginView(TokenObtainPairView):

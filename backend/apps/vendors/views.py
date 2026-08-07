@@ -21,7 +21,7 @@ from .serializers import (
 class VendorCategoryViewSet(ModelViewSet):
     """
     CRUD for vendor categories.
-    Only admin and procurement_officer can write; manager can read.
+    Only procurement_officer can write; manager can read.
     """
 
     queryset = VendorCategory.objects.all().order_by("name")

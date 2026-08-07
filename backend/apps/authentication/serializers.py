@@ -53,11 +53,6 @@ class RegisterSerializer(serializers.ModelSerializer):
         return value
 
     def validate_role(self, value):
-        if value == "admin":
-            raise serializers.ValidationError(
-                "Admin accounts cannot be created through public registration. "
-                "Contact a system administrator or log in as Admin."
-            )
         allowed_roles = ["procurement_officer", "manager", "vendor"]
         if value not in allowed_roles:
             raise serializers.ValidationError(
@@ -72,42 +67,6 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         validated_data.pop("password_confirm")
-        password = validated_data.pop("password")
-        user = User(**validated_data)
-        user.set_password(password)
-        user.save()
-        return user
-
-
-class AdminUserCreateSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True, required=True)
-
-    class Meta:
-        model = User
-        fields = (
-            "id",
-            "username",
-            "email",
-            "password",
-            "first_name",
-            "last_name",
-            "role",
-            "is_active",
-            "date_joined",
-        )
-        read_only_fields = ("id", "date_joined")
-
-    def validate_username(self, value):
-        if User.objects.filter(username=value).exists():
-            raise serializers.ValidationError("A user with that username already exists.")
-        return value
-
-    def validate_email(self, value):
-        if User.objects.filter(email__iexact=value).exists():
-            raise serializers.ValidationError("A user with that email already exists.")
-        return value
-
-    def create(self, validated_data):
         password = validated_data.pop("password")
         user = User(**validated_data)
         user.set_password(password)

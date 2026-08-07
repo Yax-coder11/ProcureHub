@@ -15,7 +15,7 @@
  *   <Route element={<ProtectedRoute />}>
  *
  *   // Require authentication AND a specific role
- *   <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+ *   <Route element={<ProtectedRoute allowedRoles={['procurement_officer']} />}>
  */
 
 import { Navigate, Outlet, useLocation } from 'react-router-dom'

@@ -14,16 +14,6 @@ User = get_user_model()
 
 test_users = [
     {
-        "username": "admin",
-        "email": "admin@procurehub.com",
-        "password": "Abc12345",
-        "first_name": "Admin",
-        "last_name": "User",
-        "role": "admin",
-        "is_superuser": True,
-        "is_staff": True
-    },
-    {
         "username": "officer1",
         "email": "officer1@procurehub.com",
         "password": "Abc12345",

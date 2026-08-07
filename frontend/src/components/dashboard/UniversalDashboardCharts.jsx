@@ -140,7 +140,7 @@ function ChartSkeleton() {
   )
 }
 
-// ── Procurement Officer / Admin Charts ──────────────────────────────────────
+// ── Procurement Officer / Manager Charts ──────────────────────────────────────
 
 function ProcurementCharts({ charts }) {
   // RFQ Status

@@ -103,38 +103,6 @@ assert po_alpha.status == "accepted"
 assert po_alpha.delivery_status == "pending"
 print("[OK] Requirement 2 Validated: Vendor accepted PO Alpha (status: accepted, delivery: pending).")
 
-# Requirement 4 (Gate Check 1): Invoice CANNOT be created while delivery_status is 'pending'
-res_inv_gate1 = client.post('/api/dashboard/invoices/', data={
-    'purchase_order': po_alpha.id,
-    'amount': 100000.00,
-    'notes': 'Premature invoice test'
-}, format='json')
-assert res_inv_gate1.status_code == 400, "Expected 400 because PO is not delivered yet"
-print("[OK] Requirement 4 Gate 1 Validated: Invoice blocked when delivery_status is 'pending'.")
-
-# Requirement 3: Vendor updates delivery status (Pending -> Shipped -> Delivered)
-res_ship = client.post(f'/api/dashboard/purchase-orders/{po_alpha.id}/delivery-status/', data={'delivery_status': 'shipped'}, format='json')
-assert res_ship.status_code == 200
-po_alpha.refresh_from_db()
-assert po_alpha.delivery_status == "shipped"
-print("[OK] Requirement 3 Validated: Delivery status updated to 'shipped'.")
-
-# Requirement 4 (Gate Check 2): Invoice CANNOT be created while delivery_status is 'shipped'
-res_inv_gate2 = client.post('/api/dashboard/invoices/', data={
-    'purchase_order': po_alpha.id,
-    'amount': 100000.00,
-    'notes': 'Shipped state invoice test'
-}, format='json')
-assert res_inv_gate2.status_code == 400, "Expected 400 because PO is shipped but not delivered"
-print("[OK] Requirement 4 Gate 2 Validated: Invoice blocked when delivery_status is 'shipped'.")
-
-# Update delivery status to 'delivered'
-res_deliver = client.post(f'/api/dashboard/purchase-orders/{po_alpha.id}/delivery-status/', data={'delivery_status': 'delivered'}, format='json')
-assert res_deliver.status_code == 200
-po_alpha.refresh_from_db()
-assert po_alpha.delivery_status == "delivered"
-print("[OK] Requirement 3 Validated: Delivery status updated to 'delivered'.")
-
 # Requirement 4 (Success Check): Check eligible POs endpoint, then generate invoice
 client.force_authenticate(user=v1_user)
 res_eligible = client.get('/api/dashboard/invoices/eligible-pos/')
@@ -146,7 +114,7 @@ res_inv_success = client.post('/api/dashboard/invoices/', data={
     'purchase_order': po_alpha.id,
     'amount': 100000.00,
     'due_date': '2026-09-01',
-    'notes': 'Valid invoice after delivery'
+    'notes': 'Valid invoice after PO acceptance'
 }, format='json')
 assert res_inv_success.status_code == 201
 inv_id = res_inv_success.data['id']
@@ -154,6 +122,20 @@ assert res_inv_success.data['status'] == 'submitted', f"Expected status 'submitt
 assert res_inv_success.data['rfq_title'] == 'Office Laptops 2026'
 assert res_inv_success.data['purchase_order_number'] == po_alpha.po_number
 print(f"[OK] Requirement 4 Validated: Eligible PO fetched, Invoice generated successfully (Invoice ID: {inv_id}, Status: {res_inv_success.data['status']}).")
+
+# Requirement 3: Vendor updates delivery status (Pending -> Shipped -> Delivered)
+res_ship = client.post(f'/api/dashboard/purchase-orders/{po_alpha.id}/delivery-status/', data={'delivery_status': 'shipped'}, format='json')
+assert res_ship.status_code == 200
+po_alpha.refresh_from_db()
+assert po_alpha.delivery_status == "shipped"
+print("[OK] Requirement 3 Validated: Delivery status updated to 'shipped'.")
+
+# Update delivery status to 'delivered'
+res_deliver = client.post(f'/api/dashboard/purchase-orders/{po_alpha.id}/delivery-status/', data={'delivery_status': 'delivered'}, format='json')
+assert res_deliver.status_code == 200
+po_alpha.refresh_from_db()
+assert po_alpha.delivery_status == "delivered"
+print("[OK] Requirement 3 Validated: Delivery status updated to 'delivered'.")
 
 # Requirement 5: Prevent duplicate invoices for the same Purchase Order.
 res_dup_inv = client.post('/api/dashboard/invoices/', data={
@@ -165,12 +147,15 @@ res_dup_inv = client.post('/api/dashboard/invoices/', data={
 assert res_dup_inv.status_code == 400
 print("[OK] Requirement 5 Validated: Duplicate invoice creation blocked with 400.")
 
+from django.utils import timezone
+today_str = str(timezone.localdate())
+
 # Requirement 7 (Gate Check): Payment cannot be processed for pending (unverified) invoice
 client.force_authenticate(user=p_user)
 res_pay_unverified = client.post('/api/dashboard/payments/', data={
     'invoice': inv_id,
     'amount': 100000.00,
-    'payment_date': '2026-08-04',
+    'payment_date': today_str,
     'payment_method': 'bank_transfer'
 }, format='json')
 assert res_pay_unverified.status_code == 400, "Payment on unverified invoice must fail"
@@ -187,7 +172,7 @@ print("[OK] Requirement 6 Validated: Officer verified the invoice.")
 res_pay_success = client.post('/api/dashboard/payments/', data={
     'invoice': inv_id,
     'amount': 100000.00,
-    'payment_date': '2026-08-04',
+    'payment_date': today_str,
     'payment_method': 'bank_transfer',
     'transaction_id': 'TXN999888'
 }, format='json')
