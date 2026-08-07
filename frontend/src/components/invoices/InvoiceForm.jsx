@@ -8,6 +8,7 @@ import { Select } from '../ui/select';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { invoiceService } from '../../services/invoiceService';
+import { getTodayDateString, isDateValidForSubmission } from '../../utils/dateValidation';
 import { FileText, Building2, UserCheck, ShieldCheck, CheckCircle2, Paperclip } from 'lucide-react';
 
 const invoiceFormSchema = z.object({
@@ -69,15 +70,28 @@ export function InvoiceForm({ isOpen, onClose, onSubmit, initialData, selectedPo
     };
   }, [initialData, selectedPoId, selectedPO, purchaseOrderOptions]);
 
+  const schema = React.useMemo(() => {
+    return z.object({
+      purchaseOrderId: z.string().min(1, 'Purchase Order selection is required'),
+      dueDate: z.string()
+        .min(1, 'Due date is required')
+        .refine(val => isDateValidForSubmission(val, initialData?.dueDate || initialData?.due_date), {
+          message: 'Due date cannot be in the past'
+        }),
+      amount: z.number({ coerce: true }).min(1, 'Amount must be greater than 0'),
+      notes: z.string().optional(),
+    });
+  }, [initialData]);
+
   const {
     register,
     handleSubmit,
+    watch,
     setValue,
     reset,
-    watch,
     formState: { errors },
   } = useForm({
-    resolver: zodResolver(invoiceFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   });
 
@@ -276,6 +290,7 @@ export function InvoiceForm({ isOpen, onClose, onSubmit, initialData, selectedPo
               <Input
                 label="Payment Due Date *"
                 type="date"
+                min={getTodayDateString()}
                 error={errors.dueDate?.message}
                 {...register('dueDate')}
               />

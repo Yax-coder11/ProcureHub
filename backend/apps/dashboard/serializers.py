@@ -1,6 +1,23 @@
 from rest_framework import serializers
+from datetime import date
 
 from .models import Invoice, Payment, PurchaseOrder, Quotation, RFQ, Vendor
+
+def validate_not_past_date(selected_date, field_name, instance=None):
+    """
+    Validates that the selected date is today or in the future.
+    Allows existing historical date values to remain unchanged on update.
+    """
+    if selected_date is None:
+        return
+        
+    today = date.today()
+    if selected_date < today:
+        if instance:
+            original_value = getattr(instance, field_name, None)
+            if original_value == selected_date:
+                return
+        raise serializers.ValidationError("Date cannot be in the past.")
 
 
 class VendorSerializer(serializers.ModelSerializer):
@@ -62,6 +79,10 @@ class RFQSerializer(serializers.ModelSerializer):
             .first()
         )
         return quotation.status if quotation else None
+
+    def validate_deadline(self, value):
+        validate_not_past_date(value, "deadline", self.instance)
+        return value
 
     def create(self, validated_data):
         assigned_vendors = validated_data.pop("assigned_vendors", [])
@@ -134,6 +155,10 @@ class QuotationSerializer(serializers.ModelSerializer):
     def validate_quantity(self, value):
         if value is None or value <= 0:
             raise serializers.ValidationError("Quantity must be at least 1.")
+        return value
+
+    def validate_valid_until(self, value):
+        validate_not_past_date(value, "valid_until", self.instance)
         return value
 
     def validate(self, attrs):
@@ -247,6 +272,10 @@ class InvoiceSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError("An invoice has already been generated for this Purchase Order. Duplicate invoices are not allowed.")
         return value
 
+    def validate_due_date(self, value):
+        validate_not_past_date(value, "due_date", self.instance)
+        return value
+
 
 class PaymentSerializer(serializers.ModelSerializer):
     invoice_number = serializers.CharField(source="invoice.invoice_number", read_only=True)
@@ -293,6 +322,10 @@ class PaymentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 f"Payments can only be recorded for Verified invoices. Current invoice status is '{value.status}'."
             )
+        return value
+
+    def validate_payment_date(self, value):
+        validate_not_past_date(value, "payment_date", self.instance)
         return value
 
     def validate(self, attrs):

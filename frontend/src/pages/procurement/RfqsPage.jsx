@@ -11,6 +11,7 @@ import { rfqService } from '../../services/rfqService'
 import { quotationService } from '../../services/quotationService'
 import apiClient from '../../api/apiClient'
 import QuotationComparisonModal from '../../components/quotations/QuotationComparisonModal'
+import { getTodayDateString, isDateValidForSubmission } from '../../utils/dateValidation'
 
 export default function RfqsPage() {
   // Page / List View State
@@ -82,6 +83,7 @@ export default function RfqsPage() {
   })
   const [formErrors, setFormErrors] = useState({})
   const [formSubmitting, setFormSubmitting] = useState(false)
+  const [originalDeadline, setOriginalDeadline] = useState(null)
 
   // Delete modal states
   const [showDeleteModal, setShowDeleteModal] = useState(false)
@@ -207,6 +209,7 @@ export default function RfqsPage() {
     if (rfq) {
       // Editing
       setFormRfqId(rfq.id)
+      setOriginalDeadline(rfq.deadline || null)
       setFormData({
         title: rfq.title,
         description: rfq.description || '',
@@ -218,6 +221,7 @@ export default function RfqsPage() {
     } else {
       // Creating
       setFormRfqId(null)
+      setOriginalDeadline(null)
       setFormData({
         title: '',
         description: '',
@@ -255,7 +259,11 @@ export default function RfqsPage() {
     const errors = {}
     if (!formData.title.trim()) errors.title = 'Title is required.'
     if (!formData.category) errors.category = 'Category is required.'
-    if (!formData.deadline) errors.deadline = 'Due date is required.'
+    if (!formData.deadline) {
+      errors.deadline = 'Due date is required.'
+    } else if (!isDateValidForSubmission(formData.deadline, originalDeadline)) {
+      errors.deadline = 'Due date cannot be in the past.'
+    }
     setFormErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -788,6 +796,7 @@ export default function RfqsPage() {
                       <input
                         type="date"
                         name="deadline"
+                        min={getTodayDateString()}
                         className={`form-control ${formErrors.deadline ? 'is-invalid' : ''}`}
                         value={formData.deadline}
                         onChange={handleFormChange}

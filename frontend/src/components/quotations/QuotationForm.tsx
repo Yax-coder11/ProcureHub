@@ -5,6 +5,7 @@ import * as z from 'zod';
 import { Quotation } from '../../types/quotation';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { getTodayDateString, isDateValidForSubmission } from '../../utils/dateValidation';
 
 const quotationSchema = z.object({
   rfq: z.string().min(1, 'RFQ selection is required.'),
@@ -60,13 +61,29 @@ export function QuotationForm({
     };
   }, [initialData]);
 
+  const schema = React.useMemo(() => {
+    return z.object({
+      rfq: z.string().min(1, 'RFQ selection is required.'),
+      unit_price: z.coerce.number().min(0.01, 'Unit price must be greater than 0.'),
+      quantity: z.coerce.number().min(1, 'Quantity must be at least 1.'),
+      delivery_time: z.string().min(1, 'Delivery time is required.'),
+      warranty: z.string().min(1, 'Warranty info is required.'),
+      valid_until: z.string()
+        .min(1, 'Validity date is required.')
+        .refine(val => isDateValidForSubmission(val, initialData?.validityDate || initialData?.valid_until), {
+          message: 'Validity date cannot be in the past.'
+        }),
+      notes: z.string().optional(),
+    });
+  }, [initialData]);
+
   const {
     register,
     handleSubmit,
     watch,
     formState: { errors },
   } = useForm<QuotationFormValues>({
-    resolver: zodResolver(quotationSchema) as any,
+    resolver: zodResolver(schema) as any,
     defaultValues,
   });
 
@@ -179,6 +196,7 @@ export function QuotationForm({
           </label>
           <Input
             type="date"
+            min={getTodayDateString()}
             className="border-slate-200 rounded-lg text-sm"
             {...register('valid_until')}
           />
