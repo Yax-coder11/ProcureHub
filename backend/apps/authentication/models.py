@@ -4,7 +4,6 @@ from django.db import models
 
 class User(AbstractUser):
     ROLE_CHOICES = [
-        ("admin", "Admin"),
         ("procurement_officer", "Procurement Officer"),
         ("manager", "Manager"),
         ("vendor", "Vendor"),
