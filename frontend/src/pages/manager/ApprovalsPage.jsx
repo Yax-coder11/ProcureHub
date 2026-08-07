@@ -20,6 +20,7 @@ import SearchBar from '../../components/ui/SearchBar'
 import FilterBar from '../../components/ui/FilterBar'
 import { SecondaryButton } from '../../components/ui/Buttons'
 import { purchaseOrderService } from '../../services/purchaseOrderService'
+import { Hourglass as HourglassSplit, CheckCircle, XCircle } from 'lucide-react'
 
 export default function ApprovalsPage() {
   const [pos, setPos] = useState([])
@@ -170,13 +171,13 @@ export default function ApprovalsPage() {
       {/* Stats */}
       <div className="row g-3 mb-4">
         <div className="col-12 col-sm-4">
-          <StatCard title="Pending Approval" value={stats.pending} icon="hourglass-split" tone="warning" />
+          <StatCard title="Pending Approval" value={stats.pending} icon={<HourglassSplit size={26} />} tone="warning" />
         </div>
         <div className="col-12 col-sm-4">
-          <StatCard title="Approved" value={stats.approved} icon="check-circle" tone="success" />
+          <StatCard title="Approved" value={stats.approved} icon={<CheckCircle size={26} />} tone="success" />
         </div>
         <div className="col-12 col-sm-4">
-          <StatCard title="Rejected / Returned" value={stats.rejected} icon="x-circle" tone="danger" />
+          <StatCard title="Rejected / Returned" value={stats.rejected} icon={<XCircle size={26} />} tone="danger" />
         </div>
       </div>
 
